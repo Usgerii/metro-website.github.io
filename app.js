@@ -42,6 +42,22 @@
     Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   const signed = (v, d = 1, s = "%") => `${v > 0 ? "+" : ""}${Number(v).toFixed(d)}${s}`;
 
+  function isCompact(id) {
+    const el = id ? document.getElementById(id) : null;
+    const w = el && el.clientWidth ? el.clientWidth : window.innerWidth;
+    return w < 500;
+  }
+
+  function compactTick(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v);
+    if (Math.abs(n) >= 1000) {
+      const k = n / 1000;
+      return `${Math.abs(k - Math.round(k)) < 1e-6 ? Math.round(k) : k.toFixed(1)}k`;
+    }
+    return String(v);
+  }
+
   function getChart(id) {
     if (!charts[id]) {
       const el = document.getElementById(id);
@@ -107,6 +123,7 @@
     if (st.decompRange === "recent") rows = rows.filter((r) => r.year >= 2023);
     if (st.decompRange === "2025") rows = rows.filter((r) => r.year === 2025);
 
+    const sm = isCompact("chart-decomp");
     const ch = getChart("chart-decomp");
     ch.clear();
     ch.setOption(
@@ -115,17 +132,20 @@
         animationEasing: "cubicOut",
         tooltip: {
           trigger: "axis",
+          confine: true,
           formatter: (ps) => {
             const r = rows[ps[0].dataIndex];
             return `<strong>${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> ×10⁴ kWh (${r.stationShare}%)<br/>Traction: <b>${fmt(r.trac, 1)}</b> ×10⁴ kWh<br/>Mean Temp: <b>${r.tempC}°C</b> (CDD20: ${r.cdd20} °C·mo)`;
           },
         },
-        legend: { top: 0, left: "center", textStyle: { color: P.muted, fontSize: 12 } },
-        grid: { left: 64, right: 54, top: 54, bottom: 32 },
-        xAxis: { type: "category", data: rows.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 11 } },
+        legend: sm
+          ? { top: 0, left: "center", itemGap: 8, itemWidth: 14, textStyle: { color: P.muted, fontSize: 10.5 } }
+          : { top: 0, left: "center", textStyle: { color: P.muted, fontSize: 12 } },
+        grid: sm ? { left: 42, right: 34, top: 64, bottom: 26 } : { left: 64, right: 54, top: 54, bottom: 32 },
+        xAxis: { type: "category", data: rows.map((r) => r.date), axisLabel: { color: P.muted, fontSize: sm ? 10 : 11, hideOverlap: true } },
         yAxis: [
-          { type: "value", name: "×10⁴ kWh", min: 0, max: 30000, nameGap: 12, nameTextStyle: { color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-          { type: "value", name: "°C", min: 10, max: 35, nameGap: 12, nameTextStyle: { color: P.coral, fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: P.coral, fontSize: 11 } },
+          { type: "value", name: "×10⁴ kWh", min: 0, max: 30000, nameGap: sm ? 10 : 12, nameTextStyle: { color: P.muted, fontSize: sm ? 10 : 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: sm ? 10 : 11, formatter: sm ? compactTick : undefined } },
+          { type: "value", name: "°C", min: 10, max: 35, nameGap: sm ? 10 : 12, nameTextStyle: { color: P.coral, fontSize: sm ? 10 : 11 }, splitLine: { show: false }, axisLabel: { color: P.coral, fontSize: sm ? 10 : 11 } },
         ],
         series: [
           { name: "Traction", type: "line", stack: "s", smooth: 0.2, showSymbol: false, areaStyle: { color: "rgba(30, 58, 95, 0.82)" }, lineStyle: { color: P.navy, width: 1.5 }, itemStyle: { color: P.navy }, data: rows.map((r) => r.trac) },
@@ -209,12 +229,14 @@
       .map((l) => ({ line: l, value: getLineMetricVal(l, st.rankMetric, st.lineYear) }))
       .sort((a, b) => b.value - a.value);
 
+    const sm = isCompact("chart-line-rank");
     const ch = getChart("chart-line-rank");
     ch.setOption(
       {
         animationDurationUpdate: 220,
         tooltip: {
           trigger: "axis",
+          confine: true,
           axisPointer: { type: "shadow" },
           formatter: (ps) => {
             const it = sorted[ps[0].dataIndex];
@@ -228,12 +250,12 @@
             return `<strong>${it.line.name}</strong> (${it.line.mode})<br/>Value: <b>${fmt(it.value, dec)}</b>${units[st.rankMetric] || ""}<br/>Click to inspect line standing`;
           },
         },
-        grid: { left: 96, right: 64, top: 10, bottom: 24 },
-        xAxis: { type: "value", splitLine: { lineStyle: { color: "#e1ebf5" } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line.name), axisLabel: { color: P.ink, fontSize: 12, fontWeight: 500 } },
+        grid: sm ? { left: 88, right: 54, top: 8, bottom: 22 } : { left: 96, right: 64, top: 10, bottom: 24 },
+        xAxis: { type: "value", splitNumber: sm ? 3 : 5, splitLine: { lineStyle: { color: "#e1ebf5" } }, axisLabel: { color: P.muted, fontSize: sm ? 10 : 11, formatter: sm ? compactTick : undefined } },
+        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line.name), axisLabel: { color: P.ink, fontSize: sm ? 11 : 12, fontWeight: 500 } },
         series: [{
           type: "bar",
-          barWidth: 18,
+          barWidth: sm ? 16 : 18,
           cursor: "pointer",
           data: sorted.map((x) => ({
             value: x.value,
@@ -247,13 +269,13 @@
             show: true,
             position: "right",
             color: P.ink,
-            fontSize: 11,
+            fontSize: sm ? 10 : 11,
             fontFamily: "JetBrains Mono, monospace",
             formatter: (p) => `${fmt(p.value, dec)}${st.rankMetric === "stationShare" ? "%" : ""}`,
           },
         }],
       },
-      false
+      true
     );
     ch.off("click");
     ch.on("click", (p) => p.data && p.data.lineId && selectLine(p.data.lineId));
@@ -261,24 +283,26 @@
 
   function renderLineForecastShare() {
     const sorted = [...D.forecast2026.byLine].sort((a, b) => b.forecast2026 - a.forecast2026);
+    const sm = isCompact("chart-line-fc");
     const ch = getChart("chart-line-fc");
     ch.setOption(
       {
         animationDurationUpdate: 220,
         tooltip: {
           trigger: "axis",
+          confine: true,
           axisPointer: { type: "shadow" },
           formatter: (ps) => {
             const it = sorted[ps[0].dataIndex];
             return `<strong>${it.line}</strong><br/>2026 Prophet Forecast: <b>${fmt(it.forecast2026, 0)}</b> ×10⁴ kWh<br/>8-Line Share: <b>${it.sharePct.toFixed(2)}%</b>`;
           },
         },
-        grid: { left: 96, right: 86, top: 10, bottom: 24 },
-        xAxis: { type: "value", max: 22, axisLabel: { formatter: "{value}%", color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: "#e1ebf5" } } },
-        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line), axisLabel: { color: P.ink, fontSize: 12, fontWeight: 500 } },
+        grid: sm ? { left: 88, right: 48, top: 8, bottom: 22 } : { left: 96, right: 92, top: 10, bottom: 24 },
+        xAxis: { type: "value", max: 22, splitNumber: sm ? 4 : 5, axisLabel: { formatter: "{value}%", color: P.muted, fontSize: sm ? 10 : 11 }, splitLine: { lineStyle: { color: "#e1ebf5" } } },
+        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line), axisLabel: { color: P.ink, fontSize: sm ? 11 : 12, fontWeight: 500 } },
         series: [{
           type: "bar",
-          barWidth: 18,
+          barWidth: sm ? 16 : 18,
           cursor: "pointer",
           data: sorted.map((x) => {
             const lineMeta = ORDERED_LINES.find((l) => l.id === x.lineId);
@@ -295,16 +319,16 @@
             show: true,
             position: "right",
             color: P.ink,
-            fontSize: 11,
+            fontSize: sm ? 10 : 11,
             fontFamily: "JetBrains Mono, monospace",
             formatter: (p) => {
               const it = sorted[p.dataIndex];
-              return `${it.sharePct.toFixed(1)}% (${fmt(it.forecast2026, 0)})`;
+              return sm ? `${it.sharePct.toFixed(1)}%` : `${it.sharePct.toFixed(1)}% (${fmt(it.forecast2026, 0)})`;
             },
           },
         }],
       },
-      false
+      true
     );
     ch.off("click");
     ch.on("click", (p) => p.data && p.data.lineId && selectLine(p.data.lineId));
@@ -374,6 +398,7 @@
       .join("");
     tracksEl.querySelectorAll(".rail-dot").forEach((el) => el.addEventListener("click", () => selectLine(el.dataset.jump)));
 
+    const smHist = isCompact("chart-ins-hist");
     const histCh = getChart("chart-ins-hist");
     histCh.clear();
     histCh.setOption(
@@ -382,15 +407,18 @@
         animationEasing: "cubicOut",
         tooltip: {
           trigger: "axis",
+          confine: true,
           formatter: (ps) => {
             const r = l.monthly72[ps[0].dataIndex];
             return `<strong>${l.name} · ${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> ×10⁴ kWh<br/>Traction: <b>${fmt(r.trac, 1)}</b> ×10⁴ kWh<br/>Passengers: <b>${fmt(r.passengerWan, 1)}</b> ×10⁴ passengers`;
           },
         },
-        legend: { top: 0, right: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: { left: 54, right: 16, top: 48, bottom: 26 },
-        xAxis: { type: "category", data: l.monthly72.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 10 } },
-        yAxis: { type: "value", name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10 } },
+        legend: smHist
+          ? { top: 0, left: "center", itemGap: 10, itemWidth: 14, textStyle: { color: P.muted, fontSize: 10.5 } }
+          : { top: 0, right: 0, textStyle: { color: P.muted, fontSize: 11 } },
+        grid: smHist ? { left: 42, right: 10, top: 52, bottom: 24 } : { left: 54, right: 16, top: 48, bottom: 26 },
+        xAxis: { type: "category", data: l.monthly72.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 10, hideOverlap: true } },
+        yAxis: { type: "value", name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10, formatter: smHist ? compactTick : undefined } },
         series: [
           { name: "Traction", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: "rgba(30, 58, 95, 0.8)" }, lineStyle: { color: P.navy, width: 1.5 }, itemStyle: { color: P.navy }, data: l.monthly72.map((r) => r.trac) },
           { name: "Station Electricity", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.7 }, itemStyle: { color: P.steel }, data: l.monthly72.map((r) => r.station) },
@@ -414,25 +442,43 @@
   /* ===================== SECTION 03: DRIVERS (RAW DATA & TREE IMPORTANCE ONLY) ===================== */
   function renderDrivers() {
     const fi = D.treeFeatureImportance;
-    getChart("chart-fi").setOption({
-      tooltip: {
-        trigger: "axis",
-        axisPointer: { type: "shadow" },
-        formatter: (ps) => {
-          const it = fi[ps[0].dataIndex];
-          return `<strong>${it.label}</strong><br/>Importance: <b>${it.pct.toFixed(4)}%</b><br/>${it.note}`;
+    const smFi = isCompact("chart-fi");
+    getChart("chart-fi").setOption(
+      {
+        tooltip: {
+          trigger: "axis",
+          confine: true,
+          axisPointer: { type: "shadow" },
+          formatter: (ps) => {
+            const it = fi[ps[0].dataIndex];
+            return `<strong>${it.label}</strong><br/>Importance: <b>${it.pct.toFixed(4)}%</b><br/>${it.note}`;
+          },
         },
+        grid: smFi ? { left: 104, right: 64, top: 12, bottom: 24 } : { left: 185, right: 84, top: 12, bottom: 26 },
+        xAxis: {
+          type: "value",
+          max: 115,
+          interval: smFi ? 50 : 25,
+          axisLabel: { formatter: (v) => (v <= 100 ? `${v}%` : ""), color: P.muted, fontSize: smFi ? 10 : 11 },
+          splitLine: { lineStyle: { color: P.gridLight } },
+        },
+        yAxis: {
+          type: "category",
+          inverse: true,
+          data: fi.map((i) => i.label),
+          axisLabel: smFi
+            ? { color: P.ink, fontSize: 10.5, width: 94, overflow: "break", lineHeight: 13 }
+            : { color: P.ink, fontSize: 12 },
+        },
+        series: [{
+          type: "bar",
+          barWidth: smFi ? 20 : 24,
+          data: fi.map((i, idx) => ({ value: Number(i.pct.toFixed(4)), itemStyle: { color: idx === 0 ? P.navy : "#d5e0ec", borderRadius: [0, 5, 5, 0] } })),
+          label: { show: true, position: "right", distance: smFi ? 6 : 8, color: P.navy, fontSize: smFi ? 10.5 : 12, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", formatter: (p) => fi[p.dataIndex].displayPct },
+        }],
       },
-      grid: { left: 185, right: 84, top: 12, bottom: 26 },
-      xAxis: { type: "value", max: 115, interval: 25, axisLabel: { formatter: (v) => (v <= 100 ? `${v}%` : ""), color: P.muted }, splitLine: { lineStyle: { color: P.gridLight } } },
-      yAxis: { type: "category", inverse: true, data: fi.map((i) => i.label), axisLabel: { color: P.ink, fontSize: 12 } },
-      series: [{
-        type: "bar",
-        barWidth: 24,
-        data: fi.map((i, idx) => ({ value: Number(i.pct.toFixed(4)), itemStyle: { color: idx === 0 ? P.navy : "#d5e0ec", borderRadius: [0, 5, 5, 0] } })),
-        label: { show: true, position: "right", distance: 8, color: P.navy, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", formatter: (p) => fi[p.dataIndex].displayPct },
-      }],
-    });
+      true
+    );
     renderScatter();
   }
 
@@ -486,6 +532,7 @@
       ],
     });
 
+    const smSc = isCompact("chart-scatter");
     const ch = getChart("chart-scatter");
     ch.clear();
     ch.setOption(
@@ -493,15 +540,18 @@
         animationDuration: 300,
         tooltip: {
           trigger: "item",
+          confine: true,
           formatter: (p) =>
             p.data && p.data.date
               ? `<strong>${p.data.date} (${p.data.season})</strong><br/>${xNames[st.scatterX]}: <b>${fmt(p.data.value[0], 1)}</b><br/>${yNames[st.scatterY]}: <b>${fmt(p.data.value[1], 1)}</b>`
               : "",
         },
-        legend: { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: { left: 68, right: 20, top: 38, bottom: 44 },
-        xAxis: { type: "value", scale: true, name: xNames[st.scatterX], nameLocation: "middle", nameGap: 26, nameTextStyle: { color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "value", scale: true, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
+        legend: smSc
+          ? { top: 0, left: "center", itemGap: 8, itemWidth: 12, textStyle: { color: P.muted, fontSize: 10 } }
+          : { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
+        grid: smSc ? { left: 46, right: 14, top: 56, bottom: 40 } : { left: 68, right: 20, top: 38, bottom: 44 },
+        xAxis: { type: "value", scale: true, name: xNames[st.scatterX], nameLocation: "middle", nameGap: 24, nameTextStyle: { color: P.muted, fontSize: smSc ? 10 : 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: smSc ? 10 : 11, hideOverlap: true, formatter: smSc ? compactTick : undefined } },
+        yAxis: { type: "value", scale: true, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: smSc ? 10 : 11, formatter: smSc ? compactTick : undefined } },
         series,
       },
       true
@@ -522,10 +572,12 @@
       .join("");
 
     const ms = D.forecast2026.monthly;
+    const smFc = isCompact("chart-fc");
     getChart("chart-fc").setOption(
       {
         tooltip: {
           trigger: "axis",
+          confine: true,
           formatter: (ps) => {
             const m = ms[ps[0].dataIndex];
             return `<strong>2026-${String(m.month).padStart(2, "0")} (${m.monthName})</strong><br/>Prophet 2026: <b>${fmt(m.prophet, 1)}</b> ×10⁴ kWh<br/>Prophet Monthly 80% CI: <b>${fmt(m.prophetLower, 1)} – ${fmt(m.prophetUpper, 1)}</b> ×10⁴ kWh<br/>Decision Tree 2026: <b>${fmt(m.tree, 1)}</b> ×10⁴ kWh<br/>2025 Actual: <b>${fmt(m.actual2025, 1)}</b> ×10⁴ kWh`;
@@ -533,18 +585,18 @@
         },
         legend: {
           top: 0,
-          right: 0,
+          ...(smFc ? { left: "center", itemGap: 8, itemWidth: 14 } : { right: 0 }),
           data: [
             { name: "2025 Actual" },
             { name: "Prophet 2026" },
             { name: "Prophet 80% Band", icon: "roundRect" },
             { name: "Decision Tree 2026" },
           ],
-          textStyle: { color: P.muted, fontSize: 11.5 },
+          textStyle: { color: P.muted, fontSize: smFc ? 10 : 11.5 },
         },
-        grid: { left: 64, right: 20, top: 52, bottom: 30 },
-        xAxis: { type: "category", data: ms.map((m) => m.monthName), axisLabel: { color: P.muted } },
-        yAxis: { type: "value", name: "×10⁴ kWh", min: 8000, max: 26500, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted } },
+        grid: smFc ? { left: 44, right: 12, top: 72, bottom: 26 } : { left: 64, right: 20, top: 52, bottom: 30 },
+        xAxis: { type: "category", data: ms.map((m) => m.monthName), axisLabel: { color: P.muted, fontSize: smFc ? 10 : 11, hideOverlap: true } },
+        yAxis: { type: "value", name: "×10⁴ kWh", min: 8000, max: 26500, nameGap: smFc ? 10 : 12, nameTextStyle: { color: P.muted, fontSize: smFc ? 10 : 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: smFc ? 10 : 11, formatter: smFc ? compactTick : undefined } },
         series: [
           {
             name: "Prophet 80% Band",
@@ -765,7 +817,21 @@
       downloadCsv(`gz_metro_panel_${rows.length}rows.csv`, cols, rows.map((r) => cols.map((c) => r[c])));
     });
 
-    window.addEventListener("resize", () => Object.values(charts).forEach((c) => c && c.resize()));
+    let resizeTimer = null;
+    const handleResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        Object.values(charts).forEach((c) => c && c.resize());
+        renderDecomp();
+        renderLineRank();
+        renderLineForecastShare();
+        renderInspector();
+        renderDrivers();
+        renderForecastSection();
+      }, 120);
+    };
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", handleResize);
   }
 
   function init() {
