@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="page-type" content="software" />
   <meta name="site-kind" content="software" />
-  <meta name="description" content="Source-level energy audit, climate attribution, eight-line relative benchmarking, and 2026 forecast for Guangzhou Metro (2020–2025)." />
+  <meta name="description" content="Guangzhou Metro energy audit across eight analyzed lines (2020–2025): historical breakdown, eight-line comparison, decision tree feature importance, rolling backtest, and 2026 baseline forecasts." />
   <title>Guangzhou Metro Energy Audit · 2020–2025 &amp; 2026 Forecast</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
   <script src="./assets/audit_data.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to audit report</a>
+  <a class="skip-link" href="#main">Skip to audit report</a>
 
   <header class="site-header">
     <div class="wrap nav-row">
@@ -25,31 +25,31 @@
         <span>Guangzhou Metro Audit</span>
       </a>
       <nav class="nav-links" aria-label="Primary sections">
-        <a href="#decomposition">Energy Split</a>
+        <a href="#overview">Overview</a>
+        <a href="#lines">8-Line Comparison</a>
         <a href="#drivers">Drivers</a>
-        <a href="#lines">Line Benchmark</a>
-        <a href="#forecast">2026 Forecast</a>
-        <a href="#carbon">Carbon &amp; Data</a>
+        <a href="#forecast">Backtest &amp; 2026</a>
+        <a href="#data">Data &amp; Methods</a>
       </nav>
     </div>
   </header>
 
   <main id="main">
-    <!-- HERO: Centred headline over one live app-frame window -->
+    <!-- HERO -->
     <section id="hero" class="hero-centred" data-enter>
       <div class="wrap">
         <div class="hero-copy">
           <div class="hero-pill enter-item">
             <span class="hero-pill-dot"></span>
-            <span>576 Verified Line-Month Records · 8 Operating Lines · 2020–2025</span>
+            <span>576 Line-Month Panel Records · 8 Analyzed Lines · 2020–2025</span>
           </div>
           <h1 class="enter-item">Guangzhou Metro Energy Audit</h1>
           <p class="lead enter-item">
-            Station cooling accounts for 88.4% of electricity use across 203 stations. Explore component-level splits, click any line to benchmark its network position, and simulate 2026 climate scenarios.
+            Station electricity accounts for 88.40% of six-year consumption across eight analyzed Guangzhou Metro lines (203 stations). Explore monthly station-traction splits, 2024–2025 model backtests, and 2026 Prophet and Decision Tree forecasts.
           </p>
           <div class="hero-cta-row enter-item">
             <a class="btn" href="#lines">Explore All 8 Lines →</a>
-            <a class="btn btn-secondary" href="#forecast">Open 2026 Simulator →</a>
+            <a class="btn btn-secondary" href="#forecast">View 2026 Forecast →</a>
           </div>
         </div>
 
@@ -57,8 +57,8 @@
           <div class="app-window">
             <div class="app-window-bar">
               <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-              <span>guangzhou_metro_energy.csv · 576 records · Prophet + Decision Tree</span>
-              <span>2026 Baseline: 189,644 ×10⁴ kWh</span>
+              <span>main.py · guangzhou_metro_energy.csv · Prophet + DecisionTreeRegressor</span>
+              <span>2026 Prophet Baseline: 189,644 ×10⁴ kWh (−0.35%)</span>
             </div>
             <div class="app-window-body">
               <div id="win-kpis" class="win-kpi-grid"></div>
@@ -69,8 +69,8 @@
       </div>
     </section>
 
-    <!-- DEALT MOMENT: Marquee Row with Pause Control -->
-    <div id="marquee-band" class="marquee-band" aria-label="Verified audit metrics ticker">
+    <!-- MARQUEE -->
+    <div id="marquee-band" class="marquee-band" aria-label="Key panel and model figures">
       <div class="wrap marquee-inner">
         <div class="marquee-viewport">
           <div id="marquee-track" class="marquee-track"></div>
@@ -79,14 +79,14 @@
       </div>
     </div>
 
-    <!-- SECTION 1: POLICY CONTEXT & SOURCE DECOMPOSITION -->
-    <section id="decomposition" class="band surface">
+    <!-- SECTION 1: POLICY CONTEXT & ENERGY OVERVIEW -->
+    <section id="overview" class="band surface">
       <div class="wrap">
         <div class="sec-top">
           <div>
-            <div class="kicker">01 · Policy Context &amp; Energy Breakdown</div>
-            <h2>Stations account for 88.4% of network electricity</h2>
-            <p class="sec-sub">Separating train traction from station systems across 72 months reveals a steady traction baseline beneath a 2.96× summer cooling surge.</p>
+            <div class="kicker">01 · Policy Context &amp; Energy Overview</div>
+            <h2>Station electricity accounts for 88.40% of six-year consumption</h2>
+            <p class="sec-sub">Across 72 monthly totals (576 line-month records, 2020–2025), train traction stays nearly flat while station electricity surges each summer.</p>
           </div>
           <div class="seg-bar" role="group" aria-label="Period filter">
             <button class="seg active" data-dr="all" type="button">2020–2025</button>
@@ -103,7 +103,7 @@
             <div class="panel-head">
               <div>
                 <h3 class="panel-title">Monthly Traction vs. Station Electricity &amp; Ambient Temperature</h3>
-                <p class="panel-meta">Stacked monthly consumption (×10⁴ kWh) overlaid with mean ambient temperature (°C)</p>
+                <p class="panel-meta">Stacked monthly consumption (×10⁴ kWh) overlaid with Guangzhou monthly mean temperature (°C)</p>
               </div>
             </div>
             <div id="chart-decomp" class="chart"></div>
@@ -111,30 +111,130 @@
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3 class="panel-title">STL Time-Series Decomposition</h3>
-                <p class="panel-meta">Passenger volume grew +15.8% while electricity followed seasonal temperature cycles</p>
-              </div>
-              <div class="seg-bar">
-                <button class="seg active" data-stl="observed" type="button">Observed</button>
-                <button class="seg" data-stl="trend" type="button">Trend</button>
-                <button class="seg" data-stl="seasonal" type="button">Seasonal</button>
-                <button class="seg" data-stl="residual" type="button">Residual</button>
+                <h3 class="panel-title">Annual Panel Summary (2020–2025)</h3>
+                <p class="panel-meta">Direct annual sums across the 8 analyzed lines (×10⁴ kWh)</p>
               </div>
             </div>
-            <div id="chart-stl" class="chart"></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Year</th>
+                    <th class="num-c">Total</th>
+                    <th class="num-c">Station</th>
+                    <th class="num-c">Station %</th>
+                    <th class="num-c">Traction</th>
+                    <th class="num-c">Mean Temp</th>
+                  </tr>
+                </thead>
+                <tbody id="yearly-tbody"></tbody>
+              </table>
+            </div>
+            <div class="note-box">
+              <strong>Component Scope:</strong> <code>station_10kwh</code> covers all non-traction station electricity (HVAC, lighting, ventilation, escalators, and auxiliary equipment), not cooling alone. Across 2020–2025, consumption reached <strong>1,125,669 ×10⁴ kWh</strong> (11.26B kWh), including <strong>190,305 ×10⁴ kWh</strong> (1.903B kWh) in 2025.
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: DRIVER ATTRIBUTION -->
+    <!-- SECTION 2: EIGHT-LINE COMPARISON & CLICK-TO-INSPECT RELATIVE STANDING -->
+    <section id="lines" class="band mint-band">
+      <div class="wrap">
+        <div class="sec-top">
+          <div>
+            <div class="kicker">02 · Eight-Line Comparison &amp; 2026 Line Forecast</div>
+            <h2>Inspect any line's consumption and relative standing</h2>
+            <p class="sec-sub">Switch historical years (2020–2025) or rank by 2026 per-line Prophet forecasts. Select a line from the pills, bars, dropdown, or track dots to view its standing across all 8 lines.</p>
+          </div>
+          <div class="controls-inline">
+            <select id="line-year-sel" class="select-ctrl" aria-label="Comparison year">
+              <option value="2025" selected>Year: 2025</option>
+              <option value="2024">Year: 2024</option>
+              <option value="2023">Year: 2023</option>
+              <option value="2022">Year: 2022</option>
+              <option value="2021">Year: 2021</option>
+              <option value="2020">Year: 2020</option>
+            </select>
+            <select id="rank-sel" class="select-ctrl" aria-label="Sort metric">
+              <option value="forecast2026" selected>Rank by: 2026 Forecast</option>
+              <option value="energy">Rank by: Annual Electricity</option>
+              <option value="stationShare">Rank by: Station Share (%)</option>
+              <option value="passenger">Rank by: Passenger Volume</option>
+              <option value="trainsDay">Rank by: Average Daily Trains</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="line-pills" class="line-pills" role="group" aria-label="Analyzed metro lines"></div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 id="rank-chart-title" class="panel-title">Line Ranking · 2026 Prophet Forecast (×10⁴ kWh)</h3>
+                <p class="panel-meta">Navy = selected line · Amber = Linear Motor propulsion (CSV <code>mode</code>)</p>
+              </div>
+            </div>
+            <div id="chart-line-rank" class="chart-sm"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">2026 Per-Line Prophet Forecast &amp; Share</h3>
+                <p class="panel-meta">Standalone univariate Prophet per line from <code>forecast_2026_by_line.csv</code> · Sum = 189,498 ×10⁴ kWh</p>
+              </div>
+            </div>
+            <div id="chart-line-fc" class="chart-sm"></div>
+          </div>
+        </div>
+
+        <div id="line-inspector" class="inspector-panel">
+          <div class="ins-head">
+            <div>
+              <div class="ins-title-wrap">
+                <span id="ins-dot" class="dot-swatch" style="width:14px;height:14px;"></span>
+                <h3 id="ins-title">Line 1</h3>
+                <span id="ins-mode" class="chip-light"></span>
+                <span id="ins-share-chip" class="chip-light mint"></span>
+              </div>
+              <p id="ins-meta" class="panel-meta" style="margin-top:6px;"></p>
+            </div>
+            <div class="controls-inline">
+              <button id="ins-prev-line" class="btn btn-secondary btn-sm" type="button" aria-label="Previous line">←</button>
+              <select id="ins-line-sel" class="select-ctrl" aria-label="Switch metro line"></select>
+              <button id="ins-next-line" class="btn btn-secondary btn-sm" type="button" aria-label="Next line">→</button>
+            </div>
+          </div>
+
+          <div id="ins-specs" class="spec-row"></div>
+
+          <div class="grid-2">
+            <div>
+              <h4 id="tracks-heading" class="panel-title" style="margin-bottom:4px;">Relative Standing Across All 8 Analyzed Lines</h4>
+              <p class="panel-meta" style="margin-bottom:12px;">Each dot represents one of the 8 lines from network minimum to maximum; the dashed marker shows the 8-line mean.</p>
+              <div id="ins-tracks" class="tracks-col"></div>
+            </div>
+            <div class="panel" style="padding:18px;display:flex;flex-direction:column;">
+              <div style="margin-bottom:10px;">
+                <h4 class="panel-title">6-Year Monthly History (2020–2025)</h4>
+                <p class="panel-meta">Direct monthly Traction vs. Station electricity from <code>guangzhou_metro_energy.csv</code> (×10⁴ kWh)</p>
+              </div>
+              <div id="chart-ins-hist" style="width:100%;flex:1;min-height:410px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ELECTRICITY DRIVERS -->
     <section id="drivers" class="band">
       <div class="wrap">
         <div class="sec-top">
           <div>
-            <div class="kicker">02 · Climate &amp; Operational Drivers</div>
-            <h2>Cooling degree days drive 99.997% of decision-tree splits</h2>
-            <p class="sec-sub">Above 20°C, every +1°C adds 1,323.6 ×10⁴ kWh per month to station electricity use (r = 0.9997). Train traction is instead driven by service frequency (r = 0.44) and propulsion type.</p>
+            <div class="kicker">03 · Temperature Signal &amp; Decision Tree Feature Importance</div>
+            <h2>CDD20 accounts for 99.997% of decision-tree feature importance</h2>
+            <p class="sec-sub"><code>main.py</code> encodes cooling demand as <code>CDD20 = max(temp_c − 20, 0)</code>. In the full-panel regression tree (<code>max_depth = 4</code>, <code>min_samples_leaf = 3</code>), CDD20 drives nearly all MSE variance reduction.</p>
           </div>
         </div>
 
@@ -143,19 +243,19 @@
             <div class="panel-head">
               <div>
                 <h3 class="panel-title">Decision Tree Feature Importance</h3>
-                <p class="panel-meta">Full-panel DecisionTreeRegressor (max_depth = 4, min_samples_leaf = 3)</p>
+                <p class="panel-meta">Direct output from <code>tree_feature_importance.csv</code> (0–100% scale)</p>
               </div>
             </div>
             <div id="chart-fi" class="chart-sm"></div>
-            <p class="panel-meta" style="margin-top:12px;">
-              Normalized to a 0–100% scale (100.0% for CDD20). Seasonal HVAC swings (~15,000 ×10⁴ kWh) dominate total network variance; switch the scatter plot to Traction vs. Daily Trains to isolate operational effects.
-            </p>
+            <div class="note-box amber">
+              <strong>Interpretation Boundary:</strong> 99.997% is CDD20's share of total MSE variance reduction in the decision tree, not its share of splits or air-conditioning electricity. Total station electricity (all non-traction loads combined) makes up 88.40% of 2020–2025 consumption.
+            </div>
           </div>
           <div class="panel">
             <div class="panel-head">
               <div>
-                <h3 class="panel-title">Component vs. Driver Regression Analysis</h3>
-                <p id="scatter-readout" class="panel-meta mono">Computing OLS...</p>
+                <h3 class="panel-title">Monthly Observations: Temperature &amp; Operations vs. Electricity</h3>
+                <p id="scatter-readout" class="panel-meta mono">72 monthly observations · exploratory linear trend guide</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <select id="sc-y" class="select-ctrl" aria-label="Y-axis variable">
@@ -165,7 +265,7 @@
                 </select>
                 <select id="sc-x" class="select-ctrl" aria-label="X-axis variable">
                   <option value="tempC" selected>X: Mean Temperature (°C)</option>
-                  <option value="cdd20">X: Cooling Degree Days (CDD20)</option>
+                  <option value="cdd20">X: CDD20</option>
                   <option value="passengerWan">X: Passenger Volume</option>
                   <option value="trainsDay">X: Daily Trains</option>
                 </select>
@@ -177,217 +277,98 @@
       </div>
     </section>
 
-    <!-- SECTION 3 (MINT-TINTED LIGHT BAND): EIGHT-LINE BENCHMARK & CLICK-TO-INSPECT RELATIVE POSITION -->
-    <section id="lines" class="band mint-band">
-      <div class="wrap">
-        <div class="sec-top">
-          <div>
-            <div class="kicker">03 · Eight-Line Network Benchmark</div>
-            <h2>Click any metro line to inspect its network position</h2>
-            <p class="sec-sub">Select a line via pills, bars, bubbles, or benchmark tracks to view its 6-metric ranking, gap to the 8-line average, and 6-year monthly profile.</p>
-          </div>
-          <select id="rank-sel" class="select-ctrl" aria-label="Sort metric">
-            <option value="forecast2026" selected>Sort by: 2026 Forecast</option>
-            <option value="energy2025">Sort by: 2025 Total Electricity</option>
-            <option value="tracPerKm">Sort by: Traction per Route-km</option>
-            <option value="stationPerStation">Sort by: Electricity per Station</option>
-            <option value="energyPerPax">Sort by: Energy per 10k Passengers</option>
-            <option value="passenger2025">Sort by: 2025 Passenger Volume</option>
-          </select>
-        </div>
-
-        <div id="line-pills" class="line-pills" role="group" aria-label="Metro lines"></div>
-
-        <div class="grid-2">
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h3 class="panel-title">Network Ranking (Click Any Bar)</h3>
-                <p class="panel-meta">Navy = selected line · Amber = Linear Motor propulsion</p>
-              </div>
-            </div>
-            <div id="chart-line-rank" class="chart-sm"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h3 class="panel-title">Efficiency Quadrant (Click Any Bubble)</h3>
-                <p class="panel-meta">Energy per 10k passengers vs. 2025 total electricity · bubble size = station count</p>
-              </div>
-            </div>
-            <div id="chart-quad" class="chart-sm"></div>
-          </div>
-        </div>
-
-        <div id="line-inspector" class="inspector-panel">
-          <div class="ins-head">
-            <div>
-              <div class="ins-title-wrap">
-                <span id="ins-dot" class="dot-swatch" style="width:14px;height:14px;"></span>
-                <h3 id="ins-title">Line 1</h3>
-                <span id="ins-tag" class="chip-light mint"></span>
-                <span id="ins-mode" class="chip-light"></span>
-              </div>
-              <p id="ins-meta" class="panel-meta" style="margin-top:6px;"></p>
-            </div>
-            <span class="panel-meta">Click any dot on the 6 benchmark tracks to switch lines</span>
-          </div>
-
-          <div id="ins-specs" class="spec-row"></div>
-
-          <div class="grid-2-w">
-            <div>
-              <h4 class="panel-title" style="margin-bottom:4px;">Relative Position Across All 8 Lines</h4>
-              <p class="panel-meta" style="margin-bottom:12px;">Each dot marks one of the 8 lines from network minimum to maximum; the dashed marker shows the 8-line average.</p>
-              <div id="ins-tracks" class="tracks-col"></div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:16px;">
-              <div class="panel" style="padding:16px;">
-                <h4 class="panel-title">Normalized 6-Metric Profile</h4>
-                <p class="panel-meta">0 = network lowest · 100 = network highest</p>
-                <div id="chart-ins-radar" class="chart-sm"></div>
-              </div>
-              <div class="panel" style="padding:16px;">
-                <h4 class="panel-title">6-Year Monthly Profile (2020–2025)</h4>
-                <p class="panel-meta">Monthly traction vs. station electricity (×10⁴ kWh)</p>
-                <div id="chart-ins-hist" style="width:100%;height:220px;"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="diag-light">
-            <h4>Audit Diagnosis &amp; Recommended Actions</h4>
-            <p id="ins-summary"></p>
-            <ul id="ins-actions"></ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 4: BACKTEST & 2026 CLIMATE SIMULATOR -->
+    <!-- SECTION 4: BACKTEST & 2026 BASELINE FORECAST -->
     <section id="forecast" class="band surface">
       <div class="wrap">
         <div class="sec-top">
           <div>
-            <div class="kicker">04 · Model Validation &amp; 2026 Scenarios</div>
-            <h2>Validated below 2.3% MAPE for 2026 climate stress-testing</h2>
-            <p class="sec-sub">System Prophet (189,644 ×10⁴ kWh), Decision Tree (190,888), and summed line-level Prophet (189,498) converge within 0.65% for 2026.</p>
+            <div class="kicker">04 · Rolling Backtest (2024–2025) &amp; 2026 Baseline Forecast</div>
+            <h2>Prophet backtests below 2.3% MAPE; 2026 forecasts stay within 0.73%</h2>
+            <p class="sec-sub">Under fixed 2026 inputs (+5.0% passenger volume and 2025 temperatures), system Prophet (189,644 ×10⁴ kWh, −0.35%) and the Decision Tree (190,888, +0.31%) align closely with the univariate sum of 8 per-line Prophet models (189,498, −0.42%). All three annual totals fall within a 0.73% spread.</p>
           </div>
         </div>
 
+        <div id="fc-summary-grid" class="fc-summary-grid"></div>
+
         <div class="grid-2-w">
-          <div class="panel">
+          <div class="panel" style="display:flex;flex-direction:column;">
             <div class="panel-head">
               <div>
-                <h3 class="panel-title">2026 Monthly Baseline, 80% Confidence Interval &amp; Live Scenario</h3>
-                <p class="panel-meta">System Prophet vs. Decision Tree vs. 2025 Actual (×10⁴ kWh)</p>
+                <h3 class="panel-title">2026 Monthly Baseline Forecast &amp; Prophet 80% Prediction Band</h3>
+                <p class="panel-meta">Direct values from <code>forecast_2026_comparison.csv</code> (×10⁴ kWh) · Y-axis zoomed to 8,000–26,500 to show the monthly ±145 ×10⁴ kWh band</p>
               </div>
             </div>
-            <div id="chart-fc" class="chart-lg"></div>
+            <div id="chart-fc" style="width:100%;flex:1;min-height:460px;"></div>
+            <div class="note-box">
+              <strong>Baseline Assumptions (<code>main.py</code>):</strong> For the two system-level models (Prophet and Decision Tree), 2026 monthly passenger volume rises +5.0% YoY vs. 2025 and monthly temperatures (CDD20) repeat 2025. The 8 per-line Prophet models use historical line electricity only (no exogenous regressors).<br />
+              <strong>Prediction Band Note:</strong> The shaded ribbon with dashed boundaries shows Prophet's <em>monthly</em> 80% prediction interval (<code>interval_width = 0.8</code>). Annual summary cards report point totals and YoY changes only. Monthly bounds are not summed into an annual 80% interval.
+            </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:18px;">
-            <div class="panel">
-              <h3 class="panel-title" style="margin-bottom:10px;">Out-of-Sample Rolling Backtest (2024–2025)</h3>
-              <div class="tbl-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Year</th>
-                      <th class="num-c">Prophet MAPE</th>
-                      <th class="num-c">Prophet Error</th>
-                      <th class="num-c">Tree MAPE</th>
-                      <th class="num-c">Tree Error</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bt-body"></tbody>
-                </table>
+          <div class="panel" style="display:flex;flex-direction:column;">
+            <div class="panel-head" style="margin-bottom:10px;">
+              <div>
+                <h3 class="panel-title">Rolling Annual Backtest (2024 &amp; 2025)</h3>
+                <p class="panel-meta">Direct values from <code>model_backtest_comparison.csv</code></p>
               </div>
             </div>
-
-            <div class="panel">
-              <div class="panel-head" style="margin-bottom:10px;">
-                <div>
-                  <h3 class="panel-title">2026 Climate &amp; HVAC Scenario Simulator</h3>
-                  <p class="panel-meta">OLS sensitivity: +1,323.6 ×10⁴ kWh per month for every +1°C above 20°C</p>
-                </div>
-              </div>
-              <div class="seg-bar" role="group" aria-label="Scenario presets">
-                <button class="seg" data-sc="cool" data-dt="-1.5" type="button">Cool (−1.5°C)</button>
-                <button class="seg active" data-sc="normal" data-dt="0" type="button">Normal (0.0°C)</button>
-                <button class="seg" data-sc="hot" data-dt="1.5" type="button">Hot (+1.5°C)</button>
-              </div>
-              <div class="sim-grid">
-                <div class="sim-ctrl">
-                  <div class="sim-ctrl-top"><span>Temperature Shift</span><span id="val-temp" class="mono">0.0°C</span></div>
-                  <input id="rng-temp" type="range" min="-2.5" max="2.5" step="0.1" value="0" />
-                </div>
-                <div class="sim-ctrl">
-                  <div class="sim-ctrl-top"><span>Station HVAC Reduction</span><span id="val-hvac" class="mono">0%</span></div>
-                  <input id="rng-hvac" type="range" min="0" max="20" step="1" value="0" />
-                </div>
-              </div>
-              <div class="sim-readout">
-                <div class="sim-card"><div class="sim-k">Simulated Annual Total</div><div id="sim-tot" class="sim-v">—</div></div>
-                <div class="sim-card"><div class="sim-k">Change vs. Baseline</div><div id="sim-diff" class="sim-v">—</div></div>
-                <div class="sim-card"><div class="sim-k">Scope-2 CO₂</div><div id="sim-co2" class="sim-v">—</div></div>
-                <div class="sim-card"><div class="sim-k">August Peak Load</div><div id="sim-peak" class="sim-v">—</div></div>
-              </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Test Year</th>
+                    <th class="num-c">Prophet MAPE</th>
+                    <th class="num-c">Prophet Err</th>
+                    <th class="num-c">Tree MAPE</th>
+                    <th class="num-c">Tree Err</th>
+                  </tr>
+                </thead>
+                <tbody id="bt-body"></tbody>
+              </table>
             </div>
+            <div class="note-box amber">
+              <strong>Backtest Input Condition:</strong> Both models used the test year's observed passenger volume and temperature (CDD20). Prophet posted lower monthly MAPE in 2024 (1.40% vs. 3.27%), while the Decision Tree led in 2025 (1.71% vs. 2.26%).
+            </div>
+            <details class="method-details" open>
+              <summary>Methodology &amp; Backtest Setup (main.py)</summary>
+              <div class="method-details-body">
+                <ul>
+                  <li><strong>2024 Test Split:</strong> Trained on 2020–2023 (48 monthly totals) to forecast all 12 months of 2024.</li>
+                  <li><strong>2025 Test Split:</strong> Trained on 2020–2024 (60 monthly totals) to forecast all 12 months of 2025.</li>
+                  <li><strong>System Prophet:</strong> Additive yearly seasonality, <code>interval_width = 0.8</code>, <code>changepoint_prior_scale = 0.05</code>, with standardized <code>passenger</code> and <code>cdd20</code> regressors.</li>
+                  <li><strong>Decision Tree Regressor:</strong> Inputs <code>[year, month, passenger, cdd20]</code>, constrained to <code>max_depth = 4</code>, <code>min_samples_leaf = 3</code>, <code>random_state = 42</code>.</li>
+                  <li><strong>Per-Line Prophet (Section 02):</strong> Fit separately per line on historical electricity alone (no exogenous regressors), exporting annual totals and shares.</li>
+                </ul>
+              </div>
+            </details>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 5: CARBON ACCOUNTING, MEASURES & AUDIT LEDGER -->
-    <section id="carbon" class="band">
+    <!-- SECTION 5: DATA, FORMULAS & CSV EXPORTS -->
+    <section id="data" class="band">
       <div class="wrap">
         <div class="sec-top">
           <div>
-            <div class="kicker">05 · Carbon Accounting &amp; Source Data</div>
-            <h2>Every recommendation links directly to a verified finding</h2>
-            <p class="sec-sub">Switch grid emission factors to quantify Scope-2 CO₂ impact and browse all 576 traceable source records.</p>
-          </div>
-          <select id="ef-sel" class="select-ctrl" aria-label="Grid carbon factor">
-            <option value="national" selected>China National Grid (0.5366 kg CO₂/kWh)</option>
-            <option value="guangdong">Guangdong Reference (0.4220 kg CO₂/kWh)</option>
-            <option value="southern">Southern Grid Clean (0.3869 kg CO₂/kWh)</option>
-          </select>
-        </div>
-
-        <div class="grid-3" style="margin-bottom:22px;">
-          <div class="panel"><div class="sim-k">2026 Baseline CO₂</div><div id="c-base" class="sim-v" style="font-size:1.6rem;">—</div><div id="c-ef" class="panel-meta"></div></div>
-          <div class="panel"><div class="sim-k">Active Scenario CO₂</div><div id="c-sim" class="sim-v" style="font-size:1.6rem;">—</div><div class="panel-meta">Synced live with Section 04</div></div>
-          <div class="panel"><div class="sim-k">Net Annual Difference</div><div id="c-delta" class="sim-v" style="font-size:1.6rem;">—</div><div class="panel-meta">1 kt CO₂ = 1,000 metric tonnes</div></div>
-        </div>
-
-        <div class="panel" style="margin-bottom:22px;">
-          <h3 class="panel-title" style="margin-bottom:12px;">Prioritized Carbon Reduction Roadmap</h3>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Priority</th>
-                  <th>Audit Finding</th>
-                  <th>Target Scope</th>
-                  <th>Recommended Action</th>
-                  <th>Estimated Annual Impact</th>
-                </tr>
-              </thead>
-              <tbody id="measures-body"></tbody>
-            </table>
+            <div class="kicker">05 · Source Data, Definitions &amp; Model Formulas</div>
+            <h2>Every figure traces directly to the panel CSV and main.py exports</h2>
+            <p class="sec-sub">Inspect the 8-line summary, 2026 monthly table, field definitions, model formulas, and all 576 panel records.</p>
           </div>
         </div>
+
+        <div id="scope-note" class="note-box amber" style="margin-top:0;margin-bottom:20px;"></div>
 
         <div class="panel">
           <div class="panel-head">
             <div>
               <h3 class="panel-title">Traceable Audit Dataset</h3>
-              <p class="panel-meta">Click any line row in the summary table to jump directly to its Network Benchmark card</p>
+              <p class="panel-meta">Select any row in 8-Line Summary to jump to that line's benchmark card</p>
             </div>
             <div class="seg-bar">
               <button class="seg active" data-ltab="params" type="button">8-Line Summary</button>
-              <button class="seg" data-ltab="dict" type="button">Data Dictionary</button>
+              <button class="seg" data-ltab="fc26" type="button">2026 Monthly Table</button>
+              <button class="seg" data-ltab="dict" type="button">Dictionary &amp; Formulas</button>
               <button class="seg" data-ltab="records" type="button">576 Source Records</button>
             </div>
           </div>
@@ -397,7 +378,7 @@
               <table>
                 <thead>
                   <tr>
-                    <th>Line</th><th>Propulsion</th><th class="num-c">Cars</th><th class="num-c">km</th><th class="num-c">Stations</th><th class="num-c">2025 Total</th><th class="num-c">2026 Forecast</th><th class="num-c">Station %</th><th class="num-c">Traction/km</th><th class="num-c">Energy / 10k Pass.</th>
+                    <th>Line</th><th>Propulsion</th><th class="num-c">Cars</th><th class="num-c">km</th><th class="num-c">Stations</th><th class="num-c">2025 Total</th><th class="num-c">2025 Station %</th><th class="num-c">2025 Passengers</th><th class="num-c">2026 Forecast</th><th class="num-c">2026 Share</th>
                   </tr>
                 </thead>
                 <tbody id="params-tbody"></tbody>
@@ -405,7 +386,33 @@
             </div>
           </div>
 
+          <div id="ltab-fc26" class="tab-box">
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th class="num-c">2025 Actual</th>
+                    <th class="num-c">Prophet 2026</th>
+                    <th class="num-c">Prophet 80% Low</th>
+                    <th class="num-c">Prophet 80% High</th>
+                    <th class="num-c">Decision Tree 2026</th>
+                  </tr>
+                </thead>
+                <tbody id="fc26-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div id="ltab-dict" class="tab-box">
+            <h4 class="panel-title" style="margin:4px 0 10px;">Model Specifications &amp; Formulas (<code>main.py</code>)</h4>
+            <div class="tbl-wrap" style="margin-bottom:20px;">
+              <table>
+                <thead><tr><th>Component</th><th>Formula / Configuration</th><th>Reference</th><th>Notes</th></tr></thead>
+                <tbody id="formulas-tbody"></tbody>
+              </table>
+            </div>
+            <h4 class="panel-title" style="margin:4px 0 10px;">Panel Field Dictionary (<code>guangzhou_metro_energy.csv</code>)</h4>
             <div class="tbl-wrap">
               <table>
                 <thead><tr><th>Field</th><th>Type</th><th>Unit</th><th>Definition</th></tr></thead>
@@ -421,7 +428,7 @@
                 <select id="f-line" class="select-ctrl"><option value="all">All 8 Lines</option></select>
                 <select id="f-season" class="select-ctrl"><option value="all">All Seasons</option><option>Spring</option><option>Summer</option><option>Autumn</option><option>Winter</option></select>
               </div>
-              <button id="rec-csv" class="btn btn-sm" type="button">Export CSV →</button>
+              <button id="rec-csv" class="btn btn-sm" type="button">Export Filtered CSV →</button>
             </div>
             <div class="tbl-wrap">
               <table>
@@ -445,27 +452,27 @@
   <!-- CLOSE WORD & COLUMNS FOOTER -->
   <footer class="close-word">
     <div class="wrap">
-      <h2>Verified data turns <span>station cooling</span> into measurable carbon cuts.</h2>
+      <h2>Eight lines, six years of data, and two models for <span>2026 energy baselines</span>.</h2>
       <div class="footer-cols">
         <div>
-          <h4>Group 1 · Data & Models</h4>
-          <p>Wang Guanbo & Gao Minghui</p>
-          <p>Panel audit, Prophet & Decision Tree validation</p>
+          <h4>Group 1 · Data &amp; Models</h4>
+          <p>Wang Guanbo &amp; Gao Minghui</p>
+          <p>Panel aggregation, Prophet &amp; Decision Tree backtest (<code>main.py</code>)</p>
         </div>
         <div>
           <h4>Group 2 · Web Platform</h4>
           <p>Liang Zhengan</p>
-          <p>Interactive dashboard engineering & deployment</p>
+          <p>Interactive report engineering &amp; static deployment</p>
         </div>
         <div>
-          <h4>Group 3 · Policy & Outlook</h4>
-          <p>Xing Jiajun & Guo Zhiyi</p>
-          <p>Dual Carbon framing, audit synthesis & roadmap</p>
+          <h4>Group 3 · Policy &amp; Synthesis</h4>
+          <p>Xing Jiajun &amp; Guo Zhiyi</p>
+          <p>Dual Carbon framing, audit scope &amp; presentation</p>
         </div>
         <div>
           <h4>Audit Scope &amp; Units</h4>
-          <p>576 line-month panel (2020–2025)</p>
-          <p>Prophet &amp; Decision Tree validation</p>
+          <p>8 analyzed lines · 576 records (2020–2025)</p>
+          <p>Prophet &amp; DecisionTreeRegressor (<code>main.py</code>)</p>
           <p class="mono">1 ×10⁴ kWh = 10 MWh = 0.01 GWh</p>
         </div>
       </div>

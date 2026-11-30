@@ -7,17 +7,13 @@
   const ORDERED_LINES = [...D.lines].sort((a, b) => LINE_ORDER.indexOf(a.id) - LINE_ORDER.indexOf(b.id));
 
   const charts = {};
-  let quadInitialized = false;
   const st = {
     decompRange: "all",
-    stlView: "observed",
-    scatterY: "station",
-    scatterX: "tempC",
+    lineYear: "2025",
     rankMetric: "forecast2026",
     selectedLineId: "line-1",
-    deltaTempC: 0.0,
-    hvacSavePct: 0,
-    efId: "national",
+    scatterY: "station",
+    scatterX: "tempC",
     ledgerTab: "params",
     year: "all",
     line: "all",
@@ -55,27 +51,24 @@
     return charts[id];
   }
 
-  function ols(xs, ys) {
-    const n = xs.length;
-    const mx = xs.reduce((a, b) => a + b, 0) / n;
-    const my = ys.reduce((a, b) => a + b, 0) / n;
-    let num = 0, sxx = 0, syy = 0;
-    for (let i = 0; i < n; i++) {
-      const dx = xs[i] - mx, dy = ys[i] - my;
-      num += dx * dy; sxx += dx * dx; syy += dy * dy;
-    }
-    const r = sxx && syy ? num / Math.sqrt(sxx * syy) : 0;
-    const slope = sxx ? num / sxx : 0;
-    return { r, r2: r * r, slope, intercept: my - slope * mx };
+  function downloadCsv(filename, headers, rows) {
+    const csv = [headers.join(",")]
+      .concat(rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")))
+      .join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = filename;
+    a.click();
   }
 
-  function renderHeroWindow() {
+  function renderHero() {
     const k = D.kpis;
+    const t = D.forecast2026.totals;
     const items = [
-      { l: "Validated Panel", v: `${fmt(k.recordCount)} records`, s: "8 lines · 203 stations · 2020–2025" },
-      { l: "2025 Verified Total", v: `${fmt(k.energy2025, 0)}`, s: "×10⁴ kWh (1,903.1 GWh)" },
-      { l: "Station Electricity Share", v: `${k.stationShare6yr.toFixed(1)}%`, s: `Peaks at ${k.summerStationPeakShare}% in August` },
-      { l: "Prophet Backtest Accuracy", v: `${D.backtest[0].prophetMape.toFixed(2)}%–${D.backtest[1].prophetMape.toFixed(2)}%`, s: `MAPE · CDD20 r = ${k.cdd20Corr}` },
+      { l: "Panel Dataset", v: `${fmt(k.recordCount)} records`, s: `${k.lineCount} analyzed lines · ${k.totalStations} stations · ${k.yearSpan}` },
+      { l: "2025 Panel Total", v: fmt(k.energy2025, 0), s: "×10⁴ kWh (1.903B kWh)" },
+      { l: "6-Year Station Share", v: `${k.stationShare6yr.toFixed(2)}%`, s: `Traction ${k.tracShare6yr.toFixed(2)}% · Peaks at ${k.peakStationSharePct}% in ${k.peakStationShareMonth}` },
+      { l: "2026 Dual-Model Baseline", v: `${fmt(t.prophet, 0)}`, s: `Prophet ${signed(t.prophetYoYPct, 2)} · Tree ${fmt(t.tree, 0)} (${signed(t.treeYoYPct, 2)})` },
     ];
     document.getElementById("win-kpis").innerHTML = items
       .map((i) => `<div class="win-kpi"><div class="win-kpi-label">${i.l}</div><div class="win-kpi-val">${i.v}</div><div class="win-kpi-sub">${i.s}</div></div>`)
@@ -86,23 +79,28 @@
       .join("");
 
     const marqueeBits = [
-      ["6-Year Network Total", "11.26B kWh"],
-      ["Station Share", "88.4% Overall / 92.5% August"],
-      ["Cooling Threshold", "20°C Inflection · r = 0.9997"],
-      ["Top 3 Lines Share", "49.7% (Lines 3, 6 & 5)"],
-      ["Linear Motor Corridors", "Lines 5 & 6 (79.7–81.9 ×10⁴ kWh/km)"],
-      ["2026 Prophet Baseline", "189,644 ×10⁴ kWh (−0.35% YoY)"],
-      ["2026 Decision Tree", "190,888 ×10⁴ kWh (+0.31% YoY)"],
-      ["Cooling Sensitivity", "+1,323.6 ×10⁴ kWh per +1°C/month"],
+      ["6-Year Panel Total", `${fmt(k.total6yrEnergy, 0)} ×10⁴ kWh (11.26B kWh)`],
+      ["Station Electricity Share", `${k.stationShare6yr.toFixed(2)}% Overall / ${k.peakStationSharePct}% ${k.peakStationShareMonth}`],
+      ["CDD20 Tree Importance", "99.997% (Impurity Reduction)"],
+      ["Top 3 Lines (2026 Share)", `${k.top3LinesSharePct.toFixed(2)}% (Lines 3, 6 & 5)`],
+      ["2024 Backtest MAPE", `Prophet ${D.backtest[0].prophetMape.toFixed(2)}% · Tree ${D.backtest[0].treeMape.toFixed(2)}%`],
+      ["2025 Backtest MAPE", `Prophet ${D.backtest[1].prophetMape.toFixed(2)}% · Tree ${D.backtest[1].treeMape.toFixed(2)}%`],
+      ["2026 Prophet Baseline", `${fmt(t.prophet, 0)} ×10⁴ kWh (${signed(t.prophetYoYPct, 2)})`],
+      ["2026 Decision Tree", `${fmt(t.tree, 0)} ×10⁴ kWh (${signed(t.treeYoYPct, 2)})`],
+      ["3-Model Max Spread", `${t.maxSpreadPct.toFixed(2)}%`],
     ];
     const rowHtml = marqueeBits.map(([kTxt, vTxt]) => `<span class="marquee-item">${kTxt}: <strong>${vTxt}</strong></span>`).join("");
     document.getElementById("marquee-track").innerHTML = rowHtml + rowHtml;
 
-    document.getElementById("policy-grid").innerHTML = D.meta.policyTimeline
-      .map((p) => `<div class="policy-card"><div class="policy-yr">${p.year}</div><div class="policy-t">${p.title}</div><p class="policy-d">${p.detail}</p></div>`)
-      .join("");
+    const policyEl = document.getElementById("policy-grid");
+    if (policyEl && D.meta.policyTimeline) {
+      policyEl.innerHTML = D.meta.policyTimeline
+        .map((p) => `<div class="policy-card"><div class="policy-yr">${p.year}</div><div class="policy-t">${p.title}</div><p class="policy-d">${p.detail}</p></div>`)
+        .join("");
+    }
   }
 
+  /* ===================== SECTION 01: OVERVIEW ===================== */
   function renderDecomp() {
     let rows = D.systemMonthly;
     if (st.decompRange === "early") rows = rows.filter((r) => r.year <= 2022);
@@ -119,7 +117,7 @@
           trigger: "axis",
           formatter: (ps) => {
             const r = rows[ps[0].dataIndex];
-            return `<strong>${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> (${r.stationShare}%)<br/>Traction: <b>${fmt(r.trac, 1)}</b><br/>Mean Temp: <b>${r.tempC}°C</b> (CDD20: ${r.cdd20})`;
+            return `<strong>${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> ×10⁴ kWh (${r.stationShare}%)<br/>Traction: <b>${fmt(r.trac, 1)}</b> ×10⁴ kWh<br/>Mean Temp: <b>${r.tempC}°C</b> (CDD20: ${r.cdd20} °C·mo)`;
           },
         },
         legend: { top: 0, left: "center", textStyle: { color: P.muted, fontSize: 12 } },
@@ -131,7 +129,7 @@
         ],
         series: [
           { name: "Traction", type: "line", stack: "s", smooth: 0.2, showSymbol: false, areaStyle: { color: "rgba(30, 58, 95, 0.82)" }, lineStyle: { color: P.navy, width: 1.5 }, itemStyle: { color: P.navy }, data: rows.map((r) => r.trac) },
-          { name: "Station HVAC & Aux", type: "line", stack: "s", smooth: 0.2, showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.8 }, itemStyle: { color: P.steel }, data: rows.map((r) => r.station) },
+          { name: "Station Electricity", type: "line", stack: "s", smooth: 0.2, showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.8 }, itemStyle: { color: P.steel }, data: rows.map((r) => r.station) },
           { name: "Mean Temp (°C)", type: "line", yAxisIndex: 1, smooth: 0.3, showSymbol: false, lineStyle: { color: P.coral, width: 2, type: "dashed" }, itemStyle: { color: P.coral }, data: rows.map((r) => r.tempC) },
         ],
       },
@@ -139,86 +137,52 @@
     );
   }
 
-  function renderSTL() {
-    const rows = D.systemMonthly;
-    const cfg = {
-      observed: { k: "energy", n: "Observed", t: "line", c: P.navy },
-      trend: { k: "stlTrend", n: "Structural Trend", t: "line", c: P.steel },
-      seasonal: { k: "stlSeasonal", n: "Seasonal Cycle", t: "line", c: P.steel },
-      residual: { k: "stlResid", n: "Residual", t: "bar", c: P.mutedBar },
-    }[st.stlView];
-
-    const ch = getChart("chart-stl");
-    ch.clear();
-    ch.setOption(
-      {
-        animationDuration: 320,
-        animationEasing: "cubicOut",
-        tooltip: { trigger: "axis" },
-        grid: { left: 64, right: 20, top: 26, bottom: 32 },
-        xAxis: { type: "category", data: rows.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "value", scale: st.stlView === "trend", splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        series: [{ name: cfg.n, type: cfg.t, showSymbol: false, smooth: 0.25, itemStyle: { color: cfg.c }, lineStyle: { color: cfg.c, width: 2.2 }, areaStyle: cfg.t === "line" && st.stlView !== "trend" ? { color: P.iceFill } : undefined, data: rows.map((r) => r[cfg.k]) }],
-      },
-      true
-    );
+  function renderYearlyTable() {
+    document.getElementById("yearly-tbody").innerHTML = D.yearly
+      .map(
+        (y) =>
+          `<tr><td class="mono"><strong>${y.year}</strong></td><td class="num-c"><strong>${fmt(y.energy, 0)}</strong></td><td class="num-c">${fmt(y.station, 0)}</td><td class="num-c">${y.stationShare.toFixed(2)}%</td><td class="num-c">${fmt(y.trac, 0)}</td><td class="num-c">${y.avgTempC.toFixed(1)}°C</td></tr>`
+      )
+      .join("");
   }
 
-  function renderDrivers() {
-    const fi = D.drivers.treeFeatureImportance;
-    getChart("chart-fi").setOption({
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: (ps) => { const it = fi[ps[0].dataIndex]; return `<strong>${it.label}</strong><br/>Importance: <b>${it.pct.toFixed(4)}%</b><br/>${it.note}`; } },
-      grid: { left: 170, right: 64, top: 12, bottom: 26 },
-      xAxis: { type: "value", max: 106, axisLabel: { formatter: "{value}%", color: P.muted }, splitLine: { lineStyle: { color: P.gridLight } } },
-      yAxis: { type: "category", inverse: true, data: fi.map((i) => i.label), axisLabel: { color: P.ink, fontSize: 12 } },
-      series: [{
-        type: "bar",
-        barWidth: 24,
-        data: fi.map((i, idx) => ({ value: Number(i.pct.toFixed(4)), itemStyle: { color: idx === 0 ? P.navy : "#d5e0ec", borderRadius: [0, 5, 5, 0] } })),
-        label: { show: true, position: "right", color: P.navy, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", formatter: (p) => fi[p.dataIndex].displayPct },
-      }],
+  /* ===================== SECTION 02: 8-LINE COMPARISON & RELATIVE STANDING ===================== */
+  function getLineMetricVal(lineObj, metricKey, yearStr) {
+    if (metricKey === "forecast2026") return lineObj.forecast2026;
+    return lineObj.byYear[yearStr][metricKey];
+  }
+
+  function buildTrackBenchmarks(yearStr) {
+    const defs = [
+      { key: "forecast2026", label: "2026 Prophet Forecast", unit: "×10⁴ kWh", dec: 0 },
+      { key: "energy", label: `${yearStr} Total Electricity`, unit: "×10⁴ kWh", dec: 0 },
+      { key: "stationShare", label: `${yearStr} Station Electricity Share`, unit: "%", dec: 1 },
+      { key: "passenger", label: `${yearStr} Passenger Volume`, unit: "×10⁴ passengers", dec: 1 },
+      { key: "trainsDay", label: `${yearStr} Average Daily Trains`, unit: "trains/day", dec: 0 },
+    ];
+    return defs.map((def) => {
+      const vals = ORDERED_LINES.map((l) => ({
+        lineId: l.id,
+        line: l.name,
+        value: getLineMetricVal(l, def.key, yearStr),
+      })).sort((a, b) => b.value - a.value);
+      vals.forEach((v, i) => { v.rank = i + 1; });
+      const nums = vals.map((v) => v.value);
+      const min = Math.min(...nums);
+      const max = Math.max(...nums);
+      const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
+      return {
+        ...def,
+        min,
+        max,
+        mean,
+        highestLine: vals[0].line,
+        lowestLine: vals[vals.length - 1].line,
+        distribution: vals,
+      };
     });
-    renderScatter();
   }
 
-  function renderScatter() {
-    const rows = D.systemMonthly;
-    const xs = rows.map((r) => r[st.scatterX]);
-    const ys = rows.map((r) => r[st.scatterY]);
-    const reg = ols(xs, ys);
-    document.getElementById("scatter-readout").textContent = `Pearson r = ${reg.r.toFixed(4)} · R² = ${reg.r2.toFixed(4)} · Slope = ${reg.slope.toFixed(2)}`;
-
-    const sc = { Winter: P.navy, Spring: P.steel, Autumn: P.amber, Summer: P.coral };
-    const series = ["Winter", "Spring", "Summer", "Autumn"].map((s) => ({
-      name: s,
-      type: "scatter",
-      symbolSize: 8,
-      itemStyle: { color: sc[s], opacity: 0.85 },
-      data: rows.filter((r) => r.season === s).map((r) => ({ value: [r[st.scatterX], r[st.scatterY]], date: r.date, season: r.season })),
-    }));
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    series.push({
-      name: "OLS Fit",
-      type: "line",
-      showSymbol: false,
-      lineStyle: { color: P.ink, width: 2, type: "dashed" },
-      data: [[minX, Number((reg.intercept + reg.slope * minX).toFixed(2))], [maxX, Number((reg.intercept + reg.slope * maxX).toFixed(2))]],
-    });
-
-    getChart("chart-scatter").setOption(
-      {
-        tooltip: { trigger: "item", formatter: (p) => (p.data && p.data.date ? `<strong>${p.data.date} (${p.data.season})</strong><br/>X: <b>${fmt(p.data.value[0], 1)}</b> · Y: <b>${fmt(p.data.value[1], 1)}</b>` : "") },
-        legend: { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: { left: 64, right: 20, top: 36, bottom: 38 },
-        xAxis: { type: "value", scale: true, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "value", scale: true, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        series,
-      },
-      true
-    );
-  }
-
-  /* ===================== 8-LINE BENCHMARK & RELATIVE INSPECTOR ===================== */
   function renderLineSelector() {
     document.getElementById("line-pills").innerHTML = ORDERED_LINES
       .map((l) => {
@@ -231,29 +195,62 @@
   }
 
   function renderLineRank() {
-    const dec = st.rankMetric === "energyPerPax" ? 2 : st.rankMetric === "tracPerKm" || st.rankMetric === "stationPerStation" ? 1 : 0;
-    const sorted = [...D.lines].sort((a, b) => b[st.rankMetric] - a[st.rankMetric]);
+    const metricLabels = {
+      forecast2026: "2026 Prophet Forecast (×10⁴ kWh)",
+      energy: `${st.lineYear} Total Electricity (×10⁴ kWh)`,
+      stationShare: `${st.lineYear} Station Electricity Share (%)`,
+      passenger: `${st.lineYear} Passenger Volume (×10⁴)`,
+      trainsDay: `${st.lineYear} Average Daily Trains`,
+    };
+    document.getElementById("rank-chart-title").textContent = `Line Ranking · ${metricLabels[st.rankMetric]}`;
+
+    const dec = st.rankMetric === "stationShare" ? 1 : 0;
+    const sorted = [...ORDERED_LINES]
+      .map((l) => ({ line: l, value: getLineMetricVal(l, st.rankMetric, st.lineYear) }))
+      .sort((a, b) => b.value - a.value);
+
     const ch = getChart("chart-line-rank");
     ch.setOption(
       {
         animationDurationUpdate: 220,
-        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: (ps) => { const l = sorted[ps[0].dataIndex]; return `<strong>${l.name}</strong> (${l.mode})<br/>Value: <b>${fmt(l[st.rankMetric], dec)}</b><br/>Click to inspect network position`; } },
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "shadow" },
+          formatter: (ps) => {
+            const it = sorted[ps[0].dataIndex];
+            const units = {
+              forecast2026: " ×10⁴ kWh",
+              energy: " ×10⁴ kWh",
+              stationShare: "%",
+              passenger: " ×10⁴ passengers",
+              trainsDay: " trains/day",
+            };
+            return `<strong>${it.line.name}</strong> (${it.line.mode})<br/>Value: <b>${fmt(it.value, dec)}</b>${units[st.rankMetric] || ""}<br/>Click to inspect line standing`;
+          },
+        },
         grid: { left: 96, right: 64, top: 10, bottom: 24 },
         xAxis: { type: "value", splitLine: { lineStyle: { color: "#e1ebf5" } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "category", inverse: true, data: sorted.map((l) => l.name), axisLabel: { color: P.ink, fontSize: 12, fontWeight: 500 } },
+        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line.name), axisLabel: { color: P.ink, fontSize: 12, fontWeight: 500 } },
         series: [{
           type: "bar",
           barWidth: 18,
           cursor: "pointer",
-          data: sorted.map((l) => ({
-            value: l[st.rankMetric],
-            lineId: l.id,
+          data: sorted.map((x) => ({
+            value: x.value,
+            lineId: x.line.id,
             itemStyle: {
-              color: l.id === st.selectedLineId ? P.navy : l.mode === "Linear Motor" ? P.amber : P.mutedBar,
+              color: x.line.id === st.selectedLineId ? P.navy : x.line.mode === "Linear Motor" ? P.amber : P.mutedBar,
               borderRadius: [0, 5, 5, 0],
             },
           })),
-          label: { show: true, position: "right", color: P.ink, fontSize: 11, fontFamily: "JetBrains Mono, monospace", formatter: (p) => fmt(p.value, dec) },
+          label: {
+            show: true,
+            position: "right",
+            color: P.ink,
+            fontSize: 11,
+            fontFamily: "JetBrains Mono, monospace",
+            formatter: (p) => `${fmt(p.value, dec)}${st.rankMetric === "stationShare" ? "%" : ""}`,
+          },
         }],
       },
       false
@@ -262,230 +259,146 @@
     ch.on("click", (p) => p.data && p.data.lineId && selectLine(p.data.lineId));
   }
 
-  function renderQuadrant() {
-    const mX = D.lineBenchmarks.energyPerPax.mean;
-    const mY = D.lineBenchmarks.energy2025.mean;
-    const toPt = (l) => {
-      const isSel = l.id === st.selectedLineId;
-      return {
-        name: l.name,
-        lineId: l.id,
-        value: [l.energyPerPax, l.energy2025, l.stations],
-        label: {
-          show: true,
-          position: l.id === "line-8" ? "bottom" : "top",
-          distance: 6,
-          formatter: "{b}",
-          color: isSel ? P.navy : l.mode === "Linear Motor" ? P.amberDark : P.ink,
-          fontSize: 11,
-          fontWeight: isSel ? 700 : 500,
+  function renderLineForecastShare() {
+    const sorted = [...D.forecast2026.byLine].sort((a, b) => b.forecast2026 - a.forecast2026);
+    const ch = getChart("chart-line-fc");
+    ch.setOption(
+      {
+        animationDurationUpdate: 220,
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "shadow" },
+          formatter: (ps) => {
+            const it = sorted[ps[0].dataIndex];
+            return `<strong>${it.line}</strong><br/>2026 Prophet Forecast: <b>${fmt(it.forecast2026, 0)}</b> ×10⁴ kWh<br/>8-Line Share: <b>${it.sharePct.toFixed(2)}%</b>`;
+          },
         },
-        itemStyle: {
-          borderColor: isSel ? P.navy : "#ffffff",
-          borderWidth: isSel ? 3.5 : 1.5,
-          shadowBlur: isSel ? 12 : 0,
-          shadowColor: isSel ? "rgba(30, 58, 95, 0.35)" : "transparent",
-        },
-      };
-    };
-
-    const convData = ORDERED_LINES.filter((l) => l.mode !== "Linear Motor").map(toPt);
-    const linData = ORDERED_LINES.filter((l) => l.mode === "Linear Motor").map(toPt);
-    const ch = getChart("chart-quad");
-
-    if (!quadInitialized) {
-      ch.setOption({
-        animationDurationUpdate: 180,
-        tooltip: { trigger: "item", formatter: (p) => { const l = D.lines.find((x) => x.id === p.data.lineId); return l ? `<strong>${l.name}</strong> (${l.mode})<br/>Energy per 10k Passengers: <b>${l.energyPerPax}</b><br/>2025 Total: <b>${fmt(l.energy2025, 0)}</b> ×10⁴ kWh<br/>Stations: <b>${l.stations}</b>` : ""; } },
-        legend: { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: { left: 64, right: 24, top: 38, bottom: 40 },
-        xAxis: { type: "value", min: 6, max: 33, name: "Energy per 10k Passengers", nameLocation: "middle", nameGap: 24, nameTextStyle: { color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        yAxis: { type: "value", min: 8000, max: 38000, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
-        series: [
-          {
-            id: "quad-conv",
-            name: "Conventional Rail",
-            type: "scatter",
-            cursor: "pointer",
-            symbolSize: (v) => Math.max(15, v[2] * 0.9),
-            itemStyle: { color: P.steel, opacity: 0.9 },
-            data: convData,
-            markLine: {
-              silent: true,
-              animation: false,
-              symbol: "none",
-              lineStyle: { color: "#7b91a8", type: "dashed", width: 1.2 },
-              data: [
-                {
-                  xAxis: mX,
-                  label: {
-                    show: true,
-                    position: "insideEndTop",
-                    distance: 4,
-                    formatter: `Mean: ${mX.toFixed(2)}`,
-                    color: "#4a627a",
-                    fontSize: 10,
-                    fontFamily: "JetBrains Mono, monospace",
-                    backgroundColor: "rgba(255,255,255,0.9)",
-                    padding: [2, 5],
-                    borderRadius: 3,
-                  },
-                },
-                {
-                  yAxis: mY,
-                  label: {
-                    show: true,
-                    position: "insideStartTop",
-                    distance: 4,
-                    formatter: `Mean: ${fmt(mY, 0)}`,
-                    color: "#4a627a",
-                    fontSize: 10,
-                    fontFamily: "JetBrains Mono, monospace",
-                    backgroundColor: "rgba(255,255,255,0.9)",
-                    padding: [2, 5],
-                    borderRadius: 3,
-                  },
-                },
-              ],
+        grid: { left: 96, right: 86, top: 10, bottom: 24 },
+        xAxis: { type: "value", max: 22, axisLabel: { formatter: "{value}%", color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: "#e1ebf5" } } },
+        yAxis: { type: "category", inverse: true, data: sorted.map((x) => x.line), axisLabel: { color: P.ink, fontSize: 12, fontWeight: 500 } },
+        series: [{
+          type: "bar",
+          barWidth: 18,
+          cursor: "pointer",
+          data: sorted.map((x) => {
+            const lineMeta = ORDERED_LINES.find((l) => l.id === x.lineId);
+            return {
+              value: x.sharePct,
+              lineId: x.lineId,
+              itemStyle: {
+                color: x.lineId === st.selectedLineId ? P.navy : lineMeta && lineMeta.mode === "Linear Motor" ? P.amber : P.steel,
+                borderRadius: [0, 5, 5, 0],
+              },
+            };
+          }),
+          label: {
+            show: true,
+            position: "right",
+            color: P.ink,
+            fontSize: 11,
+            fontFamily: "JetBrains Mono, monospace",
+            formatter: (p) => {
+              const it = sorted[p.dataIndex];
+              return `${it.sharePct.toFixed(1)}% (${fmt(it.forecast2026, 0)})`;
             },
           },
-          {
-            id: "quad-lin",
-            name: "Linear Motor",
-            type: "scatter",
-            cursor: "pointer",
-            symbolSize: (v) => Math.max(15, v[2] * 0.9),
-            itemStyle: { color: P.amber, opacity: 0.92 },
-            data: linData,
-          },
-        ],
-      });
-      ch.off("click");
-      ch.on("click", (p) => p.data && p.data.lineId && selectLine(p.data.lineId));
-      quadInitialized = true;
-    } else {
-      ch.setOption(
-        {
-          series: [
-            { id: "quad-conv", data: convData },
-            { id: "quad-lin", data: linData },
-          ],
-        },
-        false
-      );
-    }
+        }],
+      },
+      false
+    );
+    ch.off("click");
+    ch.on("click", (p) => p.data && p.data.lineId && selectLine(p.data.lineId));
   }
 
   function renderInspector() {
-    const l = D.lines.find((x) => x.id === st.selectedLineId) || D.lines[0];
+    const l = ORDERED_LINES.find((x) => x.id === st.selectedLineId) || ORDERED_LINES[0];
+    const yr = st.lineYear;
+    const yData = l.byYear[yr];
+    const bms = buildTrackBenchmarks(yr);
+    const fcRank = bms[0].distribution.find((d) => d.lineId === l.id).rank;
+    const yrRank = bms[1].distribution.find((d) => d.lineId === l.id).rank;
+
     document.getElementById("ins-dot").style.background = l.color;
     document.getElementById("ins-title").textContent = l.name;
-    document.getElementById("ins-tag").textContent = l.auditTag;
     document.getElementById("ins-mode").textContent = `${l.mode} · ${l.trainSet}-Car`;
-    document.getElementById("ins-meta").textContent = `Ranked #${l.relative.energy2025.rank} of 8 in annual electricity · ${l.forecastShare2026.toFixed(2)}% of 2026 network forecast`;
+    document.getElementById("ins-share-chip").textContent = `${l.forecastShare2026.toFixed(2)}% of 2026 Line Sum`;
+    document.getElementById("ins-meta").textContent = `#${fcRank} of 8 in 2026 Prophet forecast · #${yrRank} of 8 in ${yr} total electricity`;
+    document.getElementById("tracks-heading").textContent = `Relative Standing Across All 8 Analyzed Lines (${yr} & 2026 Forecast)`;
+    const insSel = document.getElementById("ins-line-sel");
+    if (insSel) insSel.value = l.id;
 
     const specs = [
-      ["Route & Stations", `${l.km} km · ${l.stations} stations`, `${l.trainsDay2025.toFixed(0)} trains/day`],
-      ["2025 Actual", fmt(l.energy2025, 0), `${(l.energy2025 / 100).toFixed(1)} GWh`],
-      ["2026 Forecast", fmt(l.forecast2026, 0), `${signed(l.yoy2026Pct, 2)} YoY`],
-      ["Station / Traction", `${l.stationShare2025.toFixed(1)}% / ${l.tracShare2025.toFixed(1)}%`, "Electricity split"],
-      ["Traction / km", l.tracPerKm.toFixed(1), `×10⁴ kWh/km · #${l.relative.tracPerKm.rank}/8`],
-      ["Summer / Winter", `${l.summerWinterRatio.toFixed(2)}×`, "Jul–Aug vs. Jan–Feb"],
+      ["Route Length", `${l.km.toFixed(1)} km`, `${l.stations} stations · ${yData.trainsDay.toFixed(0)} trains/day`],
+      [`${yr} Total Electricity`, fmt(yData.energy, 0), `${(yData.energy / 100).toFixed(1)} GWh`],
+      ["2026 Prophet Forecast", fmt(l.forecast2026, 0), `${signed(l.yoy2026Pct, 2)} vs. 2025`],
+      [`${yr} Station / Traction`, `${yData.stationShare.toFixed(1)}% / ${yData.tracShare.toFixed(1)}%`, "Direct CSV split"],
+      [`${yr} Station Electricity`, fmt(yData.station, 0), "×10⁴ kWh"],
+      [`${yr} Passenger Volume`, fmt(yData.passenger, 1), "×10⁴ passengers"],
     ];
     document.getElementById("ins-specs").innerHTML = specs
       .map(([k, v, n]) => `<div class="spec-tile"><div class="spec-k">${k}</div><div class="spec-v">${v}</div><div class="spec-n">${n}</div></div>`)
       .join("");
 
-    // 6-Dimension Relative Position Dot Tracks
     const tracksEl = document.getElementById("ins-tracks");
-    tracksEl.innerHTML = D.relativeMetricMeta
-      .map((m) => {
-        const bm = D.lineBenchmarks[m.key];
-        const rel = l.relative[m.key];
+    tracksEl.innerHTML = bms
+      .map((bm) => {
+        const cur = bm.distribution.find((d) => d.lineId === l.id);
         const span = bm.max - bm.min || 1;
         const meanPct = ((bm.mean - bm.min) / span) * 100;
-        const vsCls = rel.vsMeanPct > 2 ? "up" : rel.vsMeanPct < -2 ? "down" : "";
+        const vsMeanPct = ((cur.value / bm.mean) - 1) * 100;
+        const vsCls = vsMeanPct > 2 ? "up" : vsMeanPct < -2 ? "down" : "";
         const dots = bm.distribution
           .map((d) => {
             const x = ((d.value - bm.min) / span) * 100;
-            return `<span class="rail-dot ${d.lineId === l.id ? "active" : ""}" data-jump="${d.lineId}" style="left:${x.toFixed(2)}%" title="${d.line}: ${fmt(d.value, 2)} ${m.unit} (#${d.rank}/8)"></span>`;
+            return `<span class="rail-dot ${d.lineId === l.id ? "active" : ""}" data-jump="${d.lineId}" style="left:${x.toFixed(2)}%" title="${d.line}: ${fmt(d.value, bm.dec)} ${bm.unit} (#${d.rank}/8)"></span>`;
           })
           .join("");
         return `
           <div class="track-card">
             <div class="track-top">
-              <span class="track-name">${m.label}</span>
+              <span class="track-name">${bm.label}</span>
               <span class="track-vals">
-                <strong class="mono">${fmt(rel.value, m.key === "energyPerPax" ? 2 : 1)} ${m.unit}</strong>
-                <span class="rank-tag">#${rel.rank} / 8</span>
-                <span class="vs-tag ${vsCls}">${signed(rel.vsMeanPct, 1)} vs. avg</span>
+                <strong class="mono">${fmt(cur.value, bm.dec)} ${bm.unit}</strong>
+                <span class="rank-tag">#${cur.rank} / 8</span>
+                <span class="vs-tag ${vsCls}">${signed(vsMeanPct, 1)} vs. avg</span>
               </span>
             </div>
             <div class="rail-wrap">
               <div class="rail-bar"></div>
-              <div class="rail-mean" style="left:${meanPct.toFixed(2)}%"><span class="rail-mean-txt">Mean ${fmt(bm.mean, m.key === "energyPerPax" ? 1 : 0)}</span></div>
+              <div class="rail-mean" style="left:${meanPct.toFixed(2)}%"><span class="rail-mean-txt">Mean ${fmt(bm.mean, bm.dec)}</span></div>
               ${dots}
             </div>
-            <div class="rail-ends"><span>Min: ${bm.lowestLine} (${fmt(bm.min, 1)})</span><span>Max: ${bm.highestLine} (${fmt(bm.max, 1)})</span></div>
+            <div class="rail-ends"><span>Min: ${bm.lowestLine} (${fmt(bm.min, bm.dec)})</span><span>Max: ${bm.highestLine} (${fmt(bm.max, bm.dec)})</span></div>
           </div>`;
       })
       .join("");
     tracksEl.querySelectorAll(".rail-dot").forEach((el) => el.addEventListener("click", () => selectLine(el.dataset.jump)));
 
-    // Radar
-    const indicators = D.relativeMetricMeta.map((m) => ({
-      name: m.label
-        .replace("2025 ", "")
-        .replace("Energy per 10k Passengers", "Energy / 10k Pass.")
-        .replace("Electricity per Station", "Load / Station"),
-      max: 100,
-    }));
-    const selVals = D.relativeMetricMeta.map((m) => l.relative[m.key].normalized);
-    const avgVals = D.relativeMetricMeta.map((m) => {
-      const bm = D.lineBenchmarks[m.key];
-      return Number((((bm.mean - bm.min) / (bm.max - bm.min || 1)) * 100).toFixed(1));
-    });
-    getChart("chart-ins-radar").setOption(
+    const histCh = getChart("chart-ins-hist");
+    histCh.clear();
+    histCh.setOption(
       {
-        tooltip: { trigger: "item" },
-        legend: { bottom: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        radar: {
-          radius: "60%",
-          center: ["50%", "46%"],
-          indicator: indicators,
-          axisName: { color: P.ink, fontSize: 11, fontWeight: 500 },
-          splitArea: { areaStyle: { color: ["#ffffff", "#f3f8fd"] } },
-          splitLine: { lineStyle: { color: "#d5e4f3" } },
+        animationDuration: 300,
+        animationEasing: "cubicOut",
+        tooltip: {
+          trigger: "axis",
+          formatter: (ps) => {
+            const r = l.monthly72[ps[0].dataIndex];
+            return `<strong>${l.name} · ${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> ×10⁴ kWh<br/>Traction: <b>${fmt(r.trac, 1)}</b> ×10⁴ kWh<br/>Passengers: <b>${fmt(r.passengerWan, 1)}</b> ×10⁴ passengers`;
+          },
         },
-        series: [{
-          type: "radar",
-          data: [
-            { value: selVals, name: `${l.name} (0–100 Scale)`, lineStyle: { color: P.navy, width: 2.4 }, itemStyle: { color: P.navy }, areaStyle: { color: "rgba(30, 58, 95, 0.18)" } },
-            { value: avgVals, name: "8-Line Mean", lineStyle: { color: P.steel, width: 1.8, type: "dashed" }, itemStyle: { color: P.steel } },
-          ],
-        }],
-      },
-      true
-    );
-
-    // Line 72-month trend
-    getChart("chart-ins-hist").setOption(
-      {
-        tooltip: { trigger: "axis" },
-        legend: { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: { left: 54, right: 16, top: 32, bottom: 26 },
+        legend: { top: 0, right: 0, textStyle: { color: P.muted, fontSize: 11 } },
+        grid: { left: 54, right: 16, top: 48, bottom: 26 },
         xAxis: { type: "category", data: l.monthly72.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 10 } },
-        yAxis: { type: "value", splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10 } },
+        yAxis: { type: "value", name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10 } },
         series: [
           { name: "Traction", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: "rgba(30, 58, 95, 0.8)" }, lineStyle: { color: P.navy, width: 1.5 }, itemStyle: { color: P.navy }, data: l.monthly72.map((r) => r.trac) },
-          { name: "Station", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.7 }, itemStyle: { color: P.steel }, data: l.monthly72.map((r) => r.station) },
+          { name: "Station Electricity", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.7 }, itemStyle: { color: P.steel }, data: l.monthly72.map((r) => r.station) },
         ],
       },
       true
     );
 
-    document.getElementById("ins-summary").textContent = l.summary;
-    document.getElementById("ins-actions").innerHTML = l.actions.map((a) => `<li>${a}</li>`).join("");
     document.querySelectorAll("#params-tbody tr").forEach((tr) => tr.classList.toggle("is-selected", tr.dataset.lid === l.id));
   }
 
@@ -493,102 +406,280 @@
     st.selectedLineId = lid;
     renderLineSelector();
     renderLineRank();
-    renderQuadrant();
+    renderLineForecastShare();
     renderInspector();
     if (scroll) document.getElementById("line-inspector").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  /* ===================== FORECAST & CARBON ===================== */
-  function renderForecast(instant = false) {
-    const slope = D.drivers.regression.stationVsCdd20.slope;
-    const ms = D.forecast2026.monthly.map((m) => {
-      const nc = Math.max(0, m.temp2025 + st.deltaTempC - 20);
-      const td = (nc - m.cdd2025) * slope;
-      const adjSt = Math.max(0, m.station2025 + td);
-      const saved = adjSt * (st.hvacSavePct / 100);
-      return { ...m, sim: Number((m.prophet + td - saved).toFixed(2)) };
+  /* ===================== SECTION 03: DRIVERS (RAW DATA & TREE IMPORTANCE ONLY) ===================== */
+  function renderDrivers() {
+    const fi = D.treeFeatureImportance;
+    getChart("chart-fi").setOption({
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        formatter: (ps) => {
+          const it = fi[ps[0].dataIndex];
+          return `<strong>${it.label}</strong><br/>Importance: <b>${it.pct.toFixed(4)}%</b><br/>${it.note}`;
+        },
+      },
+      grid: { left: 185, right: 84, top: 12, bottom: 26 },
+      xAxis: { type: "value", max: 115, interval: 25, axisLabel: { formatter: (v) => (v <= 100 ? `${v}%` : ""), color: P.muted }, splitLine: { lineStyle: { color: P.gridLight } } },
+      yAxis: { type: "category", inverse: true, data: fi.map((i) => i.label), axisLabel: { color: P.ink, fontSize: 12 } },
+      series: [{
+        type: "bar",
+        barWidth: 24,
+        data: fi.map((i, idx) => ({ value: Number(i.pct.toFixed(4)), itemStyle: { color: idx === 0 ? P.navy : "#d5e0ec", borderRadius: [0, 5, 5, 0] } })),
+        label: { show: true, position: "right", distance: 8, color: P.navy, fontWeight: 700, fontFamily: "JetBrains Mono, monospace", formatter: (p) => fi[p.dataIndex].displayPct },
+      }],
     });
-    const baseTot = D.forecast2026.totals.prophet;
-    const simTot = ms.reduce((a, b) => a + b.sim, 0);
-    const diff = simTot - baseTot;
-    const ef = D.forecast2026.emissionFactors.find((e) => e.id === st.efId) || D.forecast2026.emissionFactors[0];
-    const baseKt = baseTot * 0.01 * ef.kgPerKwh;
-    const simKt = simTot * 0.01 * ef.kgPerKwh;
-    const dKt = simKt - baseKt;
+    renderScatter();
+  }
 
-    document.getElementById("val-temp").textContent = `${st.deltaTempC > 0 ? "+" : ""}${st.deltaTempC.toFixed(1)}°C`;
-    document.getElementById("val-hvac").textContent = `${st.hvacSavePct}%`;
-    document.getElementById("sim-tot").textContent = `${fmt(simTot, 0)}`;
-    document.getElementById("sim-diff").textContent = `${diff > 0 ? "+" : ""}${fmt(diff, 0)} (${signed((diff / baseTot) * 100, 1)})`;
-    document.getElementById("sim-diff").style.color = diff > 10 ? P.coral : diff < -10 ? P.cool : P.navy;
-    document.getElementById("sim-co2").textContent = `${fmt(simKt, 1)} kt`;
-    document.getElementById("sim-peak").textContent = fmt(Math.max(...ms.map((m) => m.sim)), 0);
+  function linearTrend(xs, ys) {
+    const n = xs.length;
+    const mx = xs.reduce((a, b) => a + b, 0) / n;
+    const my = ys.reduce((a, b) => a + b, 0) / n;
+    let num = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = xs[i] - mx, dy = ys[i] - my;
+      num += dx * dy; sxx += dx * dx; syy += dy * dy;
+    }
+    const r = sxx && syy ? num / Math.sqrt(sxx * syy) : 0;
+    const slope = sxx ? num / sxx : 0;
+    return { r, r2: r * r, slope, intercept: my - slope * mx };
+  }
 
-    document.getElementById("c-base").textContent = `${fmt(baseKt, 1)} kt CO₂`;
-    document.getElementById("c-sim").textContent = `${fmt(simKt, 1)} kt CO₂`;
-    document.getElementById("c-delta").textContent = `${dKt > 0 ? "+" : ""}${fmt(dKt, 1)} kt CO₂`;
-    document.getElementById("c-delta").style.color = dKt > 0 ? P.coral : P.cool;
-    document.getElementById("c-ef").textContent = `${ef.label} (${ef.kgPerKwh} kg/kWh)`;
-
-    const activeSim = Math.abs(st.deltaTempC) > 0.01 || st.hvacSavePct > 0;
-    const series = [
-      { name: "CI Low", type: "line", stack: "ci", silent: true, showSymbol: false, lineStyle: { opacity: 0 }, areaStyle: { opacity: 0 }, data: ms.map((m) => m.prophetLower) },
-      { name: "80% CI", type: "line", stack: "ci", silent: true, showSymbol: false, lineStyle: { opacity: 0 }, areaStyle: { color: P.iceFill }, data: ms.map((m) => Number((m.prophetUpper - m.prophetLower).toFixed(2))) },
-      { name: "2025 Actual", type: "line", smooth: 0.2, symbolSize: 4, lineStyle: { color: "#94a3b8", width: 1.5, type: "dotted" }, itemStyle: { color: "#94a3b8" }, data: ms.map((m) => m.actual2025) },
-      { name: "Prophet 2026", type: "line", smooth: 0.2, symbolSize: 6, lineStyle: { color: P.navy, width: 2.5 }, itemStyle: { color: P.navy }, data: ms.map((m) => m.prophet) },
-      { name: "Decision Tree", type: "line", smooth: 0.2, symbol: "rect", symbolSize: 5, lineStyle: { color: P.steel, width: 2, type: "dashed" }, itemStyle: { color: P.steel }, data: ms.map((m) => m.tree) },
-    ];
-    if (activeSim) {
-      series.push({ name: "Active Scenario", type: "line", smooth: 0.2, symbolSize: 7, lineStyle: { color: diff > 0 ? P.coral : P.cool, width: 3 }, itemStyle: { color: diff > 0 ? P.coral : P.cool }, data: ms.map((m) => m.sim) });
+  function renderScatter() {
+    const rows = D.systemMonthly;
+    const xs = rows.map((r) => r[st.scatterX]);
+    const ys = rows.map((r) => r[st.scatterY]);
+    const fit = linearTrend(xs, ys);
+    const readout = document.getElementById("scatter-readout");
+    if (readout) {
+      readout.textContent = `Exploratory linear trend: r = ${fit.r.toFixed(4)} · R² = ${fit.r2.toFixed(4)} · Slope = ${fit.slope.toFixed(2)}`;
     }
 
-    getChart("chart-fc").setOption(
+    const xNames = { tempC: "Mean Temperature (°C)", cdd20: "CDD20 (°C·mo)", passengerWan: "Monthly Passenger Volume (×10⁴)", trainsDay: "Daily Trains (8-line sum)" };
+    const yNames = { station: "Station Electricity (×10⁴ kWh)", energy: "Total Electricity (×10⁴ kWh)", trac: "Traction Electricity (×10⁴ kWh)" };
+    const sc = { Winter: P.navy, Spring: P.steel, Autumn: P.amber, Summer: P.coral };
+    const series = ["Winter", "Spring", "Summer", "Autumn"].map((s) => ({
+      name: s,
+      type: "scatter",
+      symbolSize: 8.5,
+      itemStyle: { color: sc[s], opacity: 0.88 },
+      data: rows
+        .filter((r) => r.season === s)
+        .map((r) => ({ value: [r[st.scatterX], r[st.scatterY]], date: r.date, season: r.season })),
+    }));
+
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    series.push({
+      name: "Linear Trend",
+      type: "line",
+      showSymbol: false,
+      lineStyle: { color: P.ink, width: 2, type: "dashed" },
+      itemStyle: { color: P.ink },
+      data: [
+        [minX, Number((fit.intercept + fit.slope * minX).toFixed(2))],
+        [maxX, Number((fit.intercept + fit.slope * maxX).toFixed(2))],
+      ],
+    });
+
+    const ch = getChart("chart-scatter");
+    ch.clear();
+    ch.setOption(
       {
-        animation: !instant,
-        animationDuration: 260,
-        tooltip: { trigger: "axis" },
-        legend: { top: 0, right: 0, data: activeSim ? ["2025 Actual", "Prophet 2026", "Decision Tree", "Active Scenario"] : ["2025 Actual", "Prophet 2026", "Decision Tree"], textStyle: { color: P.muted, fontSize: 12 } },
-        grid: { left: 64, right: 20, top: 54, bottom: 30 },
-        xAxis: { type: "category", data: ms.map((m) => m.monthName), axisLabel: { color: P.muted } },
-        yAxis: { type: "value", name: "×10⁴ kWh", splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted } },
+        animationDuration: 300,
+        tooltip: {
+          trigger: "item",
+          formatter: (p) =>
+            p.data && p.data.date
+              ? `<strong>${p.data.date} (${p.data.season})</strong><br/>${xNames[st.scatterX]}: <b>${fmt(p.data.value[0], 1)}</b><br/>${yNames[st.scatterY]}: <b>${fmt(p.data.value[1], 1)}</b>`
+              : "",
+        },
+        legend: { top: 0, left: 0, textStyle: { color: P.muted, fontSize: 11 } },
+        grid: { left: 68, right: 20, top: 38, bottom: 44 },
+        xAxis: { type: "value", scale: true, name: xNames[st.scatterX], nameLocation: "middle", nameGap: 26, nameTextStyle: { color: P.muted, fontSize: 11 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
+        yAxis: { type: "value", scale: true, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 11 } },
         series,
       },
       true
     );
   }
 
-  function renderTables() {
-    document.getElementById("bt-body").innerHTML = D.backtest
-      .map((b) => `<tr><td class="mono"><strong>${b.year}</strong></td><td class="num-c">${b.prophetMape.toFixed(2)}%</td><td class="num-c">${signed(b.prophetYearErr, 2)}</td><td class="num-c">${b.treeMape.toFixed(2)}%</td><td class="num-c">${signed(b.treeYearErr, 2)}</td></tr>`)
+  /* ===================== SECTION 04: BACKTEST & 2026 BASELINE FORECAST ===================== */
+  function renderForecastSection() {
+    const t = D.forecast2026.totals;
+    const cards = [
+      { k: "2025 Panel Total", v: fmt(t.actual2025, 0), s: "×10⁴ kWh (1.903B kWh)", primary: false },
+      { k: "2026 System Prophet", v: fmt(t.prophet, 0), s: `${signed(t.prophetYoYPct, 2)} vs. 2025 (1.896B kWh)`, primary: true },
+      { k: "2026 Decision Tree", v: fmt(t.tree, 0), s: `${signed(t.treeYoYPct, 2)} vs. 2025 (1.909B kWh)`, primary: false },
+      { k: "Sum of 8 Line Prophets", v: fmt(t.byLineSum, 0), s: `${signed(t.byLineSumYoYPct, 2)} vs. 2025 · Univariate (line history only)`, primary: false },
+    ];
+    document.getElementById("fc-summary-grid").innerHTML = cards
+      .map((c) => `<div class="fc-card ${c.primary ? "primary" : ""}"><div class="fc-card-k">${c.k}</div><div class="fc-card-v">${c.v}</div><div class="fc-card-s">${c.s}</div></div>`)
       .join("");
 
-    document.getElementById("measures-body").innerHTML = D.measures
-      .map((m) => {
-        const cls = m.priority.startsWith("P2") ? "p2" : m.priority.startsWith("P3") ? "p3" : "";
-        return `<tr><td><span class="p-chip ${cls}">${m.priority}</span></td><td>${m.finding}</td><td><strong>${m.target}</strong></td><td>${m.measure}</td><td class="mono">${m.estAnnualMwh}</td></tr>`;
-      })
+    const ms = D.forecast2026.monthly;
+    getChart("chart-fc").setOption(
+      {
+        tooltip: {
+          trigger: "axis",
+          formatter: (ps) => {
+            const m = ms[ps[0].dataIndex];
+            return `<strong>2026-${String(m.month).padStart(2, "0")} (${m.monthName})</strong><br/>Prophet 2026: <b>${fmt(m.prophet, 1)}</b> ×10⁴ kWh<br/>Prophet Monthly 80% CI: <b>${fmt(m.prophetLower, 1)} – ${fmt(m.prophetUpper, 1)}</b> ×10⁴ kWh<br/>Decision Tree 2026: <b>${fmt(m.tree, 1)}</b> ×10⁴ kWh<br/>2025 Actual: <b>${fmt(m.actual2025, 1)}</b> ×10⁴ kWh`;
+          },
+        },
+        legend: {
+          top: 0,
+          right: 0,
+          data: [
+            { name: "2025 Actual" },
+            { name: "Prophet 2026" },
+            { name: "Prophet 80% Band", icon: "roundRect" },
+            { name: "Decision Tree 2026" },
+          ],
+          textStyle: { color: P.muted, fontSize: 11.5 },
+        },
+        grid: { left: 64, right: 20, top: 52, bottom: 30 },
+        xAxis: { type: "category", data: ms.map((m) => m.monthName), axisLabel: { color: P.muted } },
+        yAxis: { type: "value", name: "×10⁴ kWh", min: 8000, max: 26500, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted } },
+        series: [
+          {
+            name: "Prophet 80% Band",
+            type: "custom",
+            silent: true,
+            z: 1,
+            itemStyle: { color: "rgba(59, 113, 159, 0.36)", borderColor: "#3b719f", borderWidth: 1 },
+            renderItem: (params, api) => {
+              if (params.dataIndex !== 0) return null;
+              const upperPts = ms.map((m, i) => api.coord([i, m.prophetUpper]));
+              const lowerPts = ms.map((m, i) => api.coord([i, m.prophetLower]));
+              return {
+                type: "group",
+                children: [
+                  {
+                    type: "polygon",
+                    shape: { points: upperPts.concat([...lowerPts].reverse()) },
+                    style: { fill: "rgba(59, 113, 159, 0.34)" },
+                  },
+                  {
+                    type: "polyline",
+                    shape: { points: upperPts },
+                    style: { stroke: "#3b719f", lineWidth: 1.1, lineDash: [4, 3], fill: "none", opacity: 0.78 },
+                  },
+                  {
+                    type: "polyline",
+                    shape: { points: lowerPts },
+                    style: { stroke: "#3b719f", lineWidth: 1.1, lineDash: [4, 3], fill: "none", opacity: 0.78 },
+                  },
+                ],
+              };
+            },
+            data: [0],
+          },
+          {
+            name: "2025 Actual",
+            type: "line",
+            z: 2,
+            smooth: 0.2,
+            showSymbol: false,
+            lineStyle: { color: "#94a3b8", width: 1.5, type: "dotted" },
+            itemStyle: { color: "#94a3b8" },
+            data: ms.map((m) => m.actual2025),
+          },
+          {
+            name: "Prophet 2026",
+            type: "line",
+            z: 3,
+            smooth: 0.2,
+            showSymbol: false,
+            symbolSize: 5,
+            lineStyle: { color: P.navy, width: 1.9 },
+            itemStyle: { color: P.navy },
+            data: ms.map((m) => m.prophet),
+          },
+          {
+            name: "Decision Tree 2026",
+            type: "line",
+            z: 4,
+            smooth: 0.2,
+            showSymbol: false,
+            symbol: "rect",
+            symbolSize: 4.5,
+            lineStyle: { color: P.amber, width: 1.7, type: "dashed" },
+            itemStyle: { color: P.amber },
+            data: ms.map((m) => m.tree),
+          },
+        ],
+      },
+      true
+    );
+  }
+
+  /* ===================== SECTION 05: TABLES & EXPORTS ===================== */
+  function renderTables() {
+    document.getElementById("scope-note").innerHTML = `<strong>Data Scope &amp; Provenance:</strong> ${D.meta.scopeNote}`;
+
+    document.getElementById("bt-body").innerHTML = D.backtest
+      .map(
+        (b) =>
+          `<tr><td class="mono" style="white-space:nowrap;"><strong>${b.year}</strong><div style="color:#556578;font-size:0.72rem;font-weight:400;">Train ${b.trainSpan}</div></td><td class="num-c">${b.prophetMape.toFixed(2)}%</td><td class="num-c">${signed(b.prophetYearErr, 2)}</td><td class="num-c">${b.treeMape.toFixed(2)}%</td><td class="num-c">${signed(b.treeYearErr, 2)}</td></tr>`
+      )
       .join("");
 
     document.getElementById("params-tbody").innerHTML = ORDERED_LINES
-      .map((l) => `<tr class="row-click ${l.id === st.selectedLineId ? "is-selected" : ""}" data-lid="${l.id}"><td><span class="dot-swatch" style="margin-right:8px;vertical-align:middle;background:${l.color}"></span><strong>${l.name}</strong></td><td>${l.mode}</td><td class="num-c">${l.trainSet}</td><td class="num-c">${l.km.toFixed(1)}</td><td class="num-c">${l.stations}</td><td class="num-c">${fmt(l.energy2025, 0)}</td><td class="num-c">${fmt(l.forecast2026, 0)}</td><td class="num-c">${l.stationShare2025.toFixed(1)}%</td><td class="num-c">${l.tracPerKm.toFixed(1)}</td><td class="num-c">${l.energyPerPax.toFixed(2)}</td></tr>`)
+      .map((l) => {
+        const y25 = l.byYear["2025"];
+        return `<tr class="row-click ${l.id === st.selectedLineId ? "is-selected" : ""}" data-lid="${l.id}"><td><span class="dot-swatch" style="margin-right:8px;vertical-align:middle;background:${l.color}"></span><strong>${l.name}</strong></td><td>${l.mode}</td><td class="num-c">${l.trainSet}</td><td class="num-c">${l.km.toFixed(1)}</td><td class="num-c">${l.stations}</td><td class="num-c">${fmt(y25.energy, 0)}</td><td class="num-c">${y25.stationShare.toFixed(1)}%</td><td class="num-c">${fmt(y25.passenger, 1)}</td><td class="num-c"><strong>${fmt(l.forecast2026, 0)}</strong></td><td class="num-c">${l.forecastShare2026.toFixed(2)}%</td></tr>`;
+      })
       .join("");
     document.querySelectorAll("#params-tbody tr").forEach((tr) => tr.addEventListener("click", () => selectLine(tr.dataset.lid, true)));
+
+    const ms = D.forecast2026.monthly;
+    const t = D.forecast2026.totals;
+    document.getElementById("fc26-tbody").innerHTML =
+      ms
+        .map(
+          (m) =>
+            `<tr><td class="mono"><strong>2026-${String(m.month).padStart(2, "0")} (${m.monthName})</strong></td><td class="num-c">${fmt(m.actual2025, 1)}</td><td class="num-c"><strong>${fmt(m.prophet, 1)}</strong></td><td class="num-c">${fmt(m.prophetLower, 1)}</td><td class="num-c">${fmt(m.prophetUpper, 1)}</td><td class="num-c">${fmt(m.tree, 1)}</td></tr>`
+        )
+        .join("") +
+      `<tr style="background:#eef3f8;"><td class="mono"><strong>Annual Total</strong></td><td class="num-c"><strong>${fmt(t.actual2025, 1)}</strong></td><td class="num-c"><strong>${fmt(t.prophet, 1)} (${signed(t.prophetYoYPct, 2)})</strong></td><td class="num-c" colspan="2" style="color:#556578;font-size:0.78rem;">Monthly 80% bounds not summed</td><td class="num-c"><strong>${fmt(t.tree, 1)} (${signed(t.treeYoYPct, 2)})</strong></td></tr>`;
+
+    document.getElementById("formulas-tbody").innerHTML = D.formulas
+      .map((f) => `<tr><td><strong>${f.name}</strong></td><td class="mono" style="font-size:0.78rem;">${f.expr}</td><td class="mono" style="font-size:0.78rem;">${f.source}</td><td>${f.note}</td></tr>`)
+      .join("");
 
     document.getElementById("dict-tbody").innerHTML = D.dataDictionary
       .map((d) => `<tr><td class="mono"><strong>${d.field}</strong></td><td>${d.type}</td><td class="mono">${d.unit}</td><td>${d.desc}</td></tr>`)
       .join("");
 
     const sel = document.getElementById("f-line");
+    const insSel = document.getElementById("ins-line-sel");
     ORDERED_LINES.forEach((l) => {
       const o = document.createElement("option");
       o.value = l.id;
       o.textContent = l.name;
       sel.appendChild(o);
+      if (insSel) {
+        const o2 = document.createElement("option");
+        o2.value = l.id;
+        o2.textContent = `${l.name}${l.mode === "Linear Motor" ? " · Linear Motor" : ""}`;
+        insSel.appendChild(o2);
+      }
     });
+    if (insSel) insSel.value = st.selectedLineId;
   }
 
   function filteredRecords() {
-    return D.records.filter((r) => (st.year === "all" || String(r.year) === st.year) && (st.line === "all" || r.lineId === st.line) && (st.season === "all" || r.season === st.season));
+    return D.records.filter(
+      (r) =>
+        (st.year === "all" || String(r.year) === st.year) &&
+        (st.line === "all" || r.lineId === st.line) &&
+        (st.season === "all" || r.season === st.season)
+    );
   }
 
   function renderRecords() {
@@ -598,7 +689,10 @@
     const start = (st.page - 1) * st.pageSize;
     document.getElementById("rec-tbody").innerHTML = rows
       .slice(start, start + st.pageSize)
-      .map((r) => `<tr><td class="mono">${r.date}</td><td>${r.season}</td><td><strong>${r.line}</strong></td><td>${r.mode}</td><td class="num-c">${r.tempC.toFixed(1)}°C</td><td class="num-c">${r.cdd20.toFixed(1)}</td><td class="num-c">${r.passengerWan.toFixed(1)}</td><td class="num-c">${r.trainsDay.toFixed(0)}</td><td class="num-c">${r.trac.toFixed(1)}</td><td class="num-c">${r.station.toFixed(1)}</td><td class="num-c"><strong>${r.energy.toFixed(1)}</strong></td></tr>`)
+      .map(
+        (r) =>
+          `<tr><td class="mono">${r.date}</td><td>${r.season}</td><td><strong>${r.line}</strong></td><td>${r.mode}</td><td class="num-c">${r.tempC.toFixed(1)}°C</td><td class="num-c">${r.cdd20.toFixed(1)}</td><td class="num-c">${r.passengerWan.toFixed(1)}</td><td class="num-c">${r.trainsDay.toFixed(0)}</td><td class="num-c">${r.trac.toFixed(1)}</td><td class="num-c">${r.station.toFixed(1)}</td><td class="num-c"><strong>${r.energy.toFixed(1)}</strong></td></tr>`
+      )
       .join("");
     document.getElementById("rec-info").textContent = `Showing ${rows.length ? start + 1 : 0}–${Math.min(start + st.pageSize, rows.length)} of ${rows.length} (Page ${st.page}/${pages})`;
     document.getElementById("rec-prev").disabled = st.page <= 1;
@@ -620,32 +714,30 @@
         renderDecomp();
       })
     );
-    document.querySelectorAll("[data-stl]").forEach((b) =>
-      b.addEventListener("click", () => {
-        st.stlView = b.dataset.stl;
-        document.querySelectorAll("[data-stl]").forEach((x) => x.classList.toggle("active", x === b));
-        renderSTL();
-      })
-    );
+
+    document.getElementById("line-year-sel").addEventListener("change", (e) => {
+      st.lineYear = e.target.value;
+      renderLineRank();
+      renderInspector();
+    });
+
+    document.getElementById("rank-sel").addEventListener("change", (e) => {
+      st.rankMetric = e.target.value;
+      renderLineRank();
+    });
+
+    document.getElementById("ins-line-sel").addEventListener("change", (e) => selectLine(e.target.value));
+    document.getElementById("ins-prev-line").addEventListener("click", () => {
+      const idx = ORDERED_LINES.findIndex((l) => l.id === st.selectedLineId);
+      selectLine(ORDERED_LINES[(idx - 1 + ORDERED_LINES.length) % ORDERED_LINES.length].id);
+    });
+    document.getElementById("ins-next-line").addEventListener("click", () => {
+      const idx = ORDERED_LINES.findIndex((l) => l.id === st.selectedLineId);
+      selectLine(ORDERED_LINES[(idx + 1) % ORDERED_LINES.length].id);
+    });
+
     document.getElementById("sc-y").addEventListener("change", (e) => { st.scatterY = e.target.value; renderScatter(); });
     document.getElementById("sc-x").addEventListener("change", (e) => { st.scatterX = e.target.value; renderScatter(); });
-    document.getElementById("rank-sel").addEventListener("change", (e) => { st.rankMetric = e.target.value; renderLineRank(); });
-
-    document.querySelectorAll("[data-sc]").forEach((b) =>
-      b.addEventListener("click", () => {
-        st.deltaTempC = Number(b.dataset.dt);
-        document.getElementById("rng-temp").value = String(st.deltaTempC);
-        document.querySelectorAll("[data-sc]").forEach((x) => x.classList.toggle("active", x === b));
-        renderForecast();
-      })
-    );
-    document.getElementById("rng-temp").addEventListener("input", (e) => {
-      st.deltaTempC = Number(e.target.value);
-      document.querySelectorAll("[data-sc]").forEach((x) => x.classList.toggle("active", Math.abs(Number(x.dataset.dt) - st.deltaTempC) < 0.05));
-      renderForecast(true);
-    });
-    document.getElementById("rng-hvac").addEventListener("input", (e) => { st.hvacSavePct = Number(e.target.value); renderForecast(true); });
-    document.getElementById("ef-sel").addEventListener("change", (e) => { st.efId = e.target.value; renderForecast(); });
 
     document.querySelectorAll("[data-ltab]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -654,6 +746,7 @@
         document.querySelectorAll(".tab-box").forEach((p) => p.classList.toggle("active", p.id === `ltab-${st.ledgerTab}`));
       })
     );
+
     ["f-year", "f-line", "f-season"].forEach((id) =>
       document.getElementById(id).addEventListener("change", () => {
         st.year = document.getElementById("f-year").value;
@@ -665,30 +758,27 @@
     );
     document.getElementById("rec-prev").addEventListener("click", () => { if (st.page > 1) { st.page--; renderRecords(); } });
     document.getElementById("rec-next").addEventListener("click", () => { st.page++; renderRecords(); });
+
     document.getElementById("rec-csv").addEventListener("click", () => {
       const rows = filteredRecords();
       const cols = ["date", "season", "line", "mode", "tempC", "cdd20", "passengerWan", "trainsDay", "trac", "station", "energy"];
-      const csv = [cols.join(",")].concat(rows.map((r) => cols.map((c) => `"${r[c]}"`).join(","))).join("\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-      a.download = `gz_metro_audit_${rows.length}rows.csv`;
-      a.click();
+      downloadCsv(`gz_metro_panel_${rows.length}rows.csv`, cols, rows.map((r) => cols.map((c) => r[c])));
     });
 
     window.addEventListener("resize", () => Object.values(charts).forEach((c) => c && c.resize()));
   }
 
   function init() {
-    renderHeroWindow();
+    renderHero();
     renderDecomp();
-    renderSTL();
-    renderDrivers();
+    renderYearlyTable();
     renderLineSelector();
     renderLineRank();
-    renderQuadrant();
-    renderTables();
+    renderLineForecastShare();
     renderInspector();
-    renderForecast();
+    renderDrivers();
+    renderForecastSection();
+    renderTables();
     renderRecords();
     bind();
   }
