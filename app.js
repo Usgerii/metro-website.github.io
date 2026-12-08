@@ -10,7 +10,7 @@
   const st = {
     decompRange: "all",
     lineYear: "2025",
-    rankMetric: "forecast2026",
+    rankMetric: "energy",
     selectedLineId: "line-1",
     scatterY: "station",
     scatterX: "tempC",
@@ -216,7 +216,6 @@
 
   function renderLineRank() {
     const metricLabels = {
-      forecast2026: "2026 Prophet Forecast (×10⁴ kWh)",
       energy: `${st.lineYear} Total Electricity (×10⁴ kWh)`,
       stationShare: `${st.lineYear} Station Electricity Share (%)`,
       passenger: `${st.lineYear} Passenger Volume (×10⁴)`,
@@ -241,7 +240,6 @@
           formatter: (ps) => {
             const it = sorted[ps[0].dataIndex];
             const units = {
-              forecast2026: " ×10⁴ kWh",
               energy: " ×10⁴ kWh",
               stationShare: "%",
               passenger: " ×10⁴ passengers",
