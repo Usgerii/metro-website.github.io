@@ -416,7 +416,7 @@
           : { top: 0, right: 0, textStyle: { color: P.muted, fontSize: 11 } },
         grid: smHist ? { left: 42, right: 10, top: 52, bottom: 24 } : { left: 54, right: 16, top: 48, bottom: 26 },
         xAxis: { type: "category", data: l.monthly72.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 10, hideOverlap: true } },
-        yAxis: { type: "value", name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10, formatter: smHist ? compactTick : undefined } },
+        yAxis: { type: "value", min: 0, max: 5000, interval: 1000, name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10, formatter: smHist ? compactTick : undefined } },
         series: [
           { name: "Traction", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: "rgba(30, 58, 95, 0.8)" }, lineStyle: { color: P.navy, width: 1.5 }, itemStyle: { color: P.navy }, data: l.monthly72.map((r) => r.trac) },
           { name: "Station Electricity", type: "line", stack: "lh", showSymbol: false, areaStyle: { color: P.iceFill }, lineStyle: { color: P.steel, width: 1.7 }, itemStyle: { color: P.steel }, data: l.monthly72.map((r) => r.station) },
