@@ -411,10 +411,21 @@
             return `<strong>${l.name} · ${r.date} (${r.season})</strong><br/>Total: <b>${fmt(r.energy, 1)}</b> ×10⁴ kWh<br/>Station: <b>${fmt(r.station, 1)}</b> ×10⁴ kWh<br/>Traction: <b>${fmt(r.trac, 1)}</b> ×10⁴ kWh<br/>Passengers: <b>${fmt(r.passengerWan, 1)}</b> ×10⁴ passengers`;
           },
         },
+        title: {
+          text: `{dot|●} {name|${l.name}}`,
+          top: smHist ? 0 : 1,
+          left: smHist ? "center" : 2,
+          textStyle: {
+            rich: {
+              dot: { color: l.color, fontSize: 12, padding: [0, 3, 0, 0] },
+              name: { color: P.ink, fontSize: 13, fontWeight: 700, fontFamily: "Inter, system-ui, sans-serif" },
+            },
+          },
+        },
         legend: smHist
-          ? { top: 0, left: "center", itemGap: 10, itemWidth: 14, textStyle: { color: P.muted, fontSize: 10.5 } }
+          ? { top: 22, left: "center", itemGap: 10, itemWidth: 14, textStyle: { color: P.muted, fontSize: 10.5 } }
           : { top: 0, right: 0, textStyle: { color: P.muted, fontSize: 11 } },
-        grid: smHist ? { left: 42, right: 10, top: 52, bottom: 24 } : { left: 54, right: 16, top: 48, bottom: 26 },
+        grid: smHist ? { left: 42, right: 10, top: 66, bottom: 24 } : { left: 54, right: 16, top: 48, bottom: 26 },
         xAxis: { type: "category", data: l.monthly72.map((r) => r.date), axisLabel: { color: P.muted, fontSize: 10, hideOverlap: true } },
         yAxis: { type: "value", min: 0, max: 5000, interval: 1000, name: "×10⁴ kWh", nameGap: 10, nameTextStyle: { color: P.muted, fontSize: 10 }, splitLine: { lineStyle: { color: P.gridLight } }, axisLabel: { color: P.muted, fontSize: 10, formatter: smHist ? compactTick : undefined } },
         series: [
